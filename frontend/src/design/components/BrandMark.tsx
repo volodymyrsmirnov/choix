@@ -1,6 +1,6 @@
-import markUrl from '../assets/mark.svg?url'
+import markUrl from '../assets/mark.png?url'
 
-/** The app mark (assets/icon/favicon.svg). Decorative: text beside it names the app. */
+/** The app mark (assets/icon/choix-mark.png). Decorative: text beside it names the app. */
 export function BrandMark({ size = 20 }: { size?: number }) {
   return (
     <img
