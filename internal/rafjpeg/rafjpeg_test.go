@@ -44,14 +44,13 @@ func TestEmbedded_RefusesWhatIsNotAPreview(t *testing.T) {
 		return b
 	}
 	cases := map[string][]byte{
-		"empty":             nil,
-		"short header":      good[:60],
-		"bad magic":         patched(func(b []byte) { copy(b, "NOTAFUJIFILMRAW!") }),
-		"offset past end":   patched(func(b []byte) { binary.BigEndian.PutUint32(b[84:], uint32(len(good))) }),
-		"length past end":   patched(func(b []byte) { binary.BigEndian.PutUint32(b[88:], uint32(len(good))) }),
-		"zero length":       patched(func(b []byte) { binary.BigEndian.PutUint32(b[88:], 0) }),
-		"not a JPEG":        patched(func(b []byte) { b[148] = 0 }),
-		"header unparsable": patched(func(b []byte) { copy(b[150:], bytes.Repeat([]byte{0xFF}, 40)) }),
+		"empty":           nil,
+		"short header":    good[:60],
+		"bad magic":       patched(func(b []byte) { copy(b, "NOTAFUJIFILMRAW!") }),
+		"offset past end": patched(func(b []byte) { binary.BigEndian.PutUint32(b[84:], uint32(len(good))) }),
+		"length past end": patched(func(b []byte) { binary.BigEndian.PutUint32(b[88:], uint32(len(good))) }),
+		"zero length":     patched(func(b []byte) { binary.BigEndian.PutUint32(b[88:], 0) }),
+		"not a JPEG":      patched(func(b []byte) { b[148] = 0 }),
 	}
 	for name, data := range cases {
 		t.Run(name, func(t *testing.T) {

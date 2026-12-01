@@ -3,6 +3,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -96,10 +97,19 @@ func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInf
 		return nil, fmt.Errorf("image properties: %w", ctxErr)
 	}
 	if (err != nil || !hasMake(props)) && rafjpeg.Is(absPath) {
-		if jpg, jerr := rafjpeg.Embedded(absPath); jerr == nil {
+		jpg, jerr := rafjpeg.Embedded(absPath)
+		switch {
+		case jerr == nil:
 			if jprops, jerr := n.Stills.Properties(ctx, platform.ImageInput{Data: jpg}); jerr == nil {
 				props, err = jprops, nil
 			}
+		case !errors.Is(jerr, rafjpeg.ErrNoPreview):
+			// An I/O error (the volume went away): not this file's fault,
+			// and never a record without its camera.
+			return nil, fmt.Errorf("embedded JPEG: %w", jerr)
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, fmt.Errorf("image properties: %w", ctxErr)
 		}
 	}
 	if err != nil {

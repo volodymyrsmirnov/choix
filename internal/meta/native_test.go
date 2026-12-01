@@ -443,3 +443,35 @@ func TestNativeReader_UnreadableRAFReadsItsEmbeddedJPEG(t *testing.T) {
 		})
 	}
 }
+
+// cancellingStills answers the first Properties call with properties
+// without a make, then cancels ctx during the second (the RAF fallback's).
+type cancellingStills struct {
+	platformtest.Stills
+	cancel context.CancelFunc
+	calls  int
+}
+
+func (c *cancellingStills) Properties(ctx context.Context, in platform.ImageInput) (map[string]any, error) {
+	c.calls++
+	if c.calls == 1 {
+		return map[string]any{"PixelWidth": 0}, nil
+	}
+	c.cancel()
+	return nil, ctx.Err()
+}
+
+// A cancellation during the RAF fallback is returned, never a record
+// without the camera.
+func TestNativeReader_RAFFallbackCancelled(t *testing.T) {
+	path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 64, 43))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &cancellingStills{cancel: cancel}
+	if _, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(ctx, path); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Read = %v, want context.Canceled", err)
+	}
+	if s.calls != 2 {
+		t.Fatalf("Properties calls = %d; want 2", s.calls)
+	}
+}

@@ -1091,9 +1091,9 @@ func TestRuntime_RemovedFolderMidScan(t *testing.T) {
 	release()
 	waitFor(t, "the queue idle", r.Idle)
 	waitFor(t, "the goroutines back to the baseline", func() bool { return goruntime.NumGoroutine() <= baseline })
-	if active := h.bm.Active(); len(active) != 0 {
-		t.Fatalf("bookmark access still active: %v", active)
-	}
+	// The session releases the folder's access once its abandoned native
+	// call has returned, which can be a moment after the queue went idle.
+	waitFor(t, "the bookmark access released", func() bool { return len(h.bm.Active()) == 0 })
 }
 
 func TestRuntime_ShutdownBeforeStart(t *testing.T) {

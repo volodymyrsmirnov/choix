@@ -6,11 +6,9 @@
 package rafjpeg
 
 import (
-	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"image/jpeg"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,7 +16,7 @@ import (
 )
 
 // ErrNoPreview reports a file that is not a RAF, or whose header does not
-// point at a JPEG inside it.
+// point at JPEG data inside it.
 var ErrNoPreview = errors.New("rafjpeg: no embedded JPEG")
 
 // MaxBytes is the largest embedded JPEG that is read.
@@ -35,8 +33,8 @@ const (
 
 // Embedded returns the JPEG the RAF at path stores behind its header. It is
 // ErrNoPreview when the file is not a RAF or the header points outside the
-// file, at no JPEG, or at one whose header does not parse; any other error
-// is an I/O error.
+// file or at data that does not start like a JPEG; any other error is an
+// I/O error.
 func Embedded(path string) ([]byte, error) {
 	f, err := os.Open(path) //nolint:gosec // an original chosen by the caller; only read
 	if err != nil {
@@ -71,11 +69,10 @@ func Embedded(path string) ([]byte, error) {
 		}
 		return nil, fmt.Errorf("rafjpeg: read JPEG: %w", err)
 	}
+	// Only the JPEG's start is checked: ImageIO, which reads the bytes next,
+	// judges the rest, as it did in 2.3.
 	if data[0] != 0xFF || data[1] != 0xD8 {
 		return nil, fmt.Errorf("%w: data at offset %d is not a JPEG", ErrNoPreview, off)
-	}
-	if _, err := jpeg.DecodeConfig(bytes.NewReader(data)); err != nil {
-		return nil, fmt.Errorf("%w: JPEG header: %v", ErrNoPreview, err)
 	}
 	return data, nil
 }

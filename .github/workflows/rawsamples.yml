@@ -15,6 +15,7 @@ on:
       - internal/platform/media.go
       - internal/thumb/**
       - internal/meta/**
+      - internal/rafjpeg/**
       - internal/scanner/format.go
       - testdata/rawsamples.txt
       - .github/workflows/rawsamples.yml

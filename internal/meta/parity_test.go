@@ -32,6 +32,15 @@ var (
 		"TestParity_Corpus: developer opt-in. WARNING: prints file paths and metadata values (serials, dates, GPS) of the corpus; never paste its output into a public place (issue, PR, commit, document, log)")
 )
 
+// v1Exts are the extensions v1 indexed through exiftool: parity with v1's
+// records matters only for them. The RAW formats added in 2.4 (CR2, CR3,
+// NEF, …) were never stored by v1; their native records only have to agree
+// with the same camera's JPEGs, which go through the same reader.
+var v1Exts = map[string]bool{
+	".raf": true, ".dng": true, ".heic": true, ".heif": true, ".jpg": true, ".jpeg": true,
+	".tif": true, ".tiff": true, ".png": true, ".mov": true, ".mp4": true, ".m4v": true,
+}
+
 // paritySample is the number of files checked per extension.
 const paritySample = 40
 
@@ -195,7 +204,7 @@ func parityCollect(root string) (map[string][]parityFile, error) {
 		if !d.Type().IsRegular() || strings.HasPrefix(name, ".") {
 			return nil
 		}
-		if _, ok := scanner.DetectFromExt(name); ok {
+		if _, ok := scanner.DetectFromExt(name); ok && v1Exts[strings.ToLower(filepath.Ext(name))] {
 			ext := strings.ToLower(filepath.Ext(name))
 			all[ext] = append(all[ext], path)
 		}

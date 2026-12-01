@@ -358,6 +358,12 @@ func (r *FilesRepo) NewWalkRun() (int64, error) {
 	return run, nil
 }
 
+// retried is the condition, on a files row, under which a walk that finds
+// the file unchanged sends it through the stages again: it was missing, or
+// it is a camera RAW that failed (ImageIO on an older macOS cannot read
+// every RAW; a newer one may).
+const retried = `(scan_status = 'missing' OR (scan_status = 'failed' AND format = 'raf'))`
+
 // UpsertOnRescan records that the walk of generation run found the file f
 // on disk: it inserts a new files row for f.Path, or updates the existing
 // row, and stamps run on it (seen_run).
@@ -366,7 +372,8 @@ func (r *FilesRepo) NewWalkRun() (int64, error) {
 // metadata are preserved (so a re-scan never re-triggers thumb generation or
 // analysis for unchanged files) — except that a row marked 'missing' goes
 // back to 'discovered': the file is there again, and the stages, which are
-// idempotent, take it up once more. Its pick record is not touched. When
+// idempotent, take it up once more. So does a failed camera RAW: the macOS
+// that failed to read it may have been upgraded. Its pick record is not touched. When
 // anything differs, scan_status resets to 'discovered' so downstream stages
 // re-run on the new contents; the quality rating described the old bytes,
 // so it is cleared as well.
@@ -391,10 +398,12 @@ func (r *FilesRepo) UpsertOnRescan(f File, run int64) (id int64, inserted bool, 
 		return existing.ID, true, nil
 	}
 	if existing.Size == f.Size && existing.Mtime == f.Mtime && existing.ContentHash == f.ContentHash {
-		// Unchanged: stamp the walk; a missing row is back.
+		// Unchanged: stamp the walk. A missing row is back; a failed camera
+		// RAW (format 'raf') is tried again, since a newer macOS may read
+		// what an older one could not.
 		_, err = r.db.ExecContext(context.Background(), `UPDATE files SET seen_run = ?,
-			error       = CASE WHEN scan_status = 'missing' THEN NULL ELSE error END,
-			scan_status = CASE WHEN scan_status = 'missing' THEN 'discovered' ELSE scan_status END
+			error       = CASE WHEN `+retried+` THEN NULL ELSE error END,
+			scan_status = CASE WHEN `+retried+` THEN 'discovered' ELSE scan_status END
 			WHERE id = ?`, run, existing.ID)
 		if err != nil {
 			return 0, false, fmt.Errorf("UpsertOnRescan: mark %s seen: %w", f.Path, err)
