@@ -209,9 +209,10 @@ static long dictLong(CFDictionaryRef dict, CFStringRef key) {
 // still leave the bounded side a pixel over limit; boundedSize catches that.
 //
 // With embedded, w×h is the RAW's size, not its preview's, and the result
-// is not capped at the RAW's long side: asked for the source's full size,
-// ImageIO decodes the RAW instead of using its smaller preview. ImageIO
-// never scales a thumbnail up, so a larger bound is harmless. A RAW whose
+// is not capped at the RAW's long side: on a small DNG fixture
+// (MakeNativeDNG), asked for the source's full size, ImageIO decoded the RAW
+// instead of using its smaller preview. ImageIO never scales a thumbnail up,
+// so a larger bound is harmless. A RAW whose
 // size ImageIO does not report (a camera model newer than this macOS) gets
 // a long-side bound four times the width limit, so that a portrait preview
 // still reaches the width; boundedSize then brings it to the limit.
@@ -229,6 +230,18 @@ static long maxPixelSize(long w, long h, int o, long limit, int fitWidth, int em
 	}
 	long m = (long)llround((double)limit * (double)longSide / (double)width);
 	return embedded ? MAX(1, m) : MAX(1, MIN(m, longSide));
+}
+
+// orientedSize sets *w × *h to img's size once the pending orientation
+// (1–8; 5–8 swap the sides) is applied.
+static void orientedSize(CGImageRef img, int pending, size_t *w, size_t *h) {
+	*w = CGImageGetWidth(img);
+	*h = CGImageGetHeight(img);
+	if (pending >= 5) {
+		size_t t = *w;
+		*w = *h;
+		*h = t;
+	}
 }
 
 // boundedSize sets *outW × *outH to the size of a w×h oriented image once
@@ -317,23 +330,47 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 			// embedded thumbnail is a small EXIF one.
 			CFStringRef from = embedded ? kCGImageSourceCreateThumbnailFromImageIfAbsent
 			                            : kCGImageSourceCreateThumbnailFromImageAlways;
-			NSDictionary *opts = @{
-				(__bridge NSString *)from : @YES,
-				(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
-				(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(maxPixelSize(w, h, o, limit, fit_width, embedded)),
+			CGImageRef (^make)(long) = ^CGImageRef(long hint) {
+				NSDictionary *opts = @{
+					(__bridge NSString *)from : @YES,
+					(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
+					(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(hint),
+				};
+				return CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
 			};
-			thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
+			long hint = maxPixelSize(w, h, o, limit, fit_width, embedded);
+			thumb = make(hint);
 			if (thumb == NULL) {
 				return resultFailed(@"ImageIO made no thumbnail");
 			}
 			// ImageIO applied the file's own orientation; an override is
 			// still to be applied.
 			int pending = override ? o : 1;
-			size_t tw = CGImageGetWidth(thumb), th = CGImageGetHeight(thumb);
-			if (pending >= 5) {
-				size_t t = tw;
-				tw = th;
-				th = t;
+			size_t tw, th;
+			orientedSize(thumb, pending, &tw, &th);
+			// The hint comes from the RAW's own size, but a preview can have
+			// another aspect (a camera's 16:9 or 1:1 crop mode) and ImageIO
+			// can stop at the RAW's size on a first request (Canon sRAW and
+			// mRAW): either leaves a preview that is narrower than the limit
+			// although the camera stored a wider one. Ask once more, with
+			// the hint that brings this preview's shape to the width limit,
+			// and keep the wider result.
+			if (embedded && fit_width && tw > 0 && tw < (size_t)limit) {
+				long again = (long)llround((double)limit * (double)MAX(tw, th) / (double)tw);
+				again = MIN(MAX(again, hint), 16 * (long)limit);
+				CGImageRef retry = make(again);
+				if (retry != NULL) {
+					size_t rw, rh;
+					orientedSize(retry, pending, &rw, &rh);
+					if (rw > tw) {
+						CGImageRelease(thumb);
+						thumb = retry;
+						tw = rw;
+						th = rh;
+					} else {
+						CGImageRelease(retry);
+					}
+				}
 			}
 			size_t outW, outH;
 			boundedSize(tw, th, limit, fit_width, &outW, &outH);

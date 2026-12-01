@@ -29,9 +29,10 @@ const minEmbeddedWidth = 640
 // TestRawSamples checks every camera RAW in the folder CHOIX_RAW_SAMPLES
 // names (the public samples listed in testdata/rawsamples.txt, fetched by
 // `task rawsamples:fetch`) through the real ImageIO, the way the app reads
-// them: the metadata names a camera and a capture time, and each tier is a
-// JPEG no wider than its limit, the 1600 px one made from the embedded
-// preview quickly. It skips when the variable is unset; nothing is written
+// them: the metadata names a camera and a capture time, the full-size tier
+// is the size testdata/rawsamples.txt pins (the camera's largest preview,
+// so a RAW decode in its place fails), each smaller tier is that preview
+// brought to its limit, and the 1600 px one comes back quickly. It skips when the variable is unset; nothing is written
 // to the folder.
 func TestRawSamples(t *testing.T) {
 	dir := os.Getenv("CHOIX_RAW_SAMPLES")
@@ -42,6 +43,7 @@ func TestRawSamples(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", dir, err)
 	}
+	want := rawSampleSizes(t)
 	stills := imageio.New()
 	ctx := context.Background()
 	n := 0
@@ -89,6 +91,9 @@ func TestRawSamples(t *testing.T) {
 			// mean the preview was missed), and each smaller tier is that
 			// preview brought to its limit.
 			full := widths[WidthFullJPEG]
+			if w, ok := want[e.Name()]; ok && sizes[0] != w {
+				t.Errorf("full tier %s; want %s (testdata/rawsamples.txt)", sizes[0], w)
+			}
 			if full < minEmbeddedWidth {
 				t.Errorf("full tier %d wide; want the embedded preview, at least %d", full, minEmbeddedWidth)
 			}
@@ -117,6 +122,29 @@ func TestRawSamples(t *testing.T) {
 	if len(missing) > 0 {
 		t.Logf("no sample of %s", strings.Join(missing, ", "))
 	}
+}
+
+// rawSampleSizes reads testdata/rawsamples.txt: each sample's expected
+// full-size tier ("WxH"), measured from its embedded JPEGs independently of
+// ImageIO, by local name.
+func rawSampleSizes(t *testing.T) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "rawsamples.txt"))
+	if err != nil {
+		t.Fatalf("read the sample list: %v", err)
+	}
+	out := map[string]string{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		if len(f) != 5 {
+			t.Fatalf("sample list line %q: want 5 fields", line)
+		}
+		out[f[0]] = f[3]
+	}
+	return out
 }
 
 func asString(v any) string {

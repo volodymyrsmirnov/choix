@@ -558,7 +558,7 @@ tasks:
           set -eu
           [ -s testdata/rawsamples.txt ] || { echo "testdata/rawsamples.txt is missing" >&2; exit 1; }
           mkdir -p .tmp/rawsamples
-          grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence url; do
+          grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence _ url; do
             out=".tmp/rawsamples/$name"
             if [ -f "$out" ] && echo "$sum  $out" | shasum -a 256 -c --status; then continue; fi
             echo "fetch $name ($licence)"

@@ -52,9 +52,9 @@ for Lightroom, Luminar Neo or any other editor.
 | Photos | **HEIC**/HEIF, **JPEG**, **TIFF**, **PNG** |
 | Videos | **MOV**, **MP4**, **M4V** |
 
-RAW files open as fast as JPEGs: Choix shows the full-size preview your camera
+RAW files open as fast as JPEGs: Choix shows the largest preview your camera
 stores inside each RAW, through Apple's own RAW support, and decodes the RAW
-itself only for a file that has no preview. Every format is checked against
+itself only for a file that has no usable preview. Every format is checked against
 public sample files from several generations of each maker's cameras
 (`task rawsamples:fetch`, `task test:rawsamples`). Shooting RAW+JPEG? Both
 files appear, normally side by side in the same group; pick whichever you want copied.

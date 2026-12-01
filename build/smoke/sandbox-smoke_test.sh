@@ -291,6 +291,11 @@ media "$corpus/Nested" 1 50000
 expect_eq "choose_folder, nested" "$(choose_folder "$corpus")" "$corpus/Nested/Inner"
 check "choose_folder, none" fail choose_folder "$few"
 expect_eq "media_count skips hidden and picks" "$(media_count "$corpus/Mixed")" 10
+mkdir -p "$corpus/Raw"
+for ext in RAF dng CR2 cr3 NEF nrw ARW orf RW2 pef srw txt; do
+	printf x >"$corpus/Raw/shot.$ext"
+done
+expect_eq "media_count counts every camera RAW (no SRW)" "$(media_count "$corpus/Raw")" 10
 
 # Entitlements: exactly the four, all true.
 check "entitlements.plist" pass check_entitlements "$entitlements"

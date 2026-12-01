@@ -433,3 +433,14 @@ func TestThumbnail_EmbeddedDNGPreview(t *testing.T) {
 		t.Fatalf("{TIFF} = %v; want Make TESTCAM, Model N1", props["{TIFF}"])
 	}
 }
+
+// A preview whose aspect differs from the RAW's (a 16:9 crop of a 4:3
+// sensor), shown in portrait, still reaches the width limit: the size hint
+// computed from the RAW's shape is too small for it, and one more request
+// with the preview's own shape fixes that.
+func TestThumbnail_EmbeddedCroppedPortraitPreviewReachesTheWidth(t *testing.T) {
+	dng := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 180, RawWidth: 400, RawHeight: 300, Orientation: 6})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 160, platform.FitWidth), 160, 284)
+	// Wider than the preview: the whole preview, never the RAW.
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 1600, platform.FitWidth), 180, 320)
+}
