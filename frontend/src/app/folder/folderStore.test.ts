@@ -390,6 +390,51 @@ describe('folderStore', () => {
   })
 })
 
+describe('folderStore selection memory', () => {
+  const cl = (id: number) => ({ id, device: 'Camera A', time: `Mar 1, 1${id}:00`, members: [member(id * 10 + 1)] })
+  const grid = (...ids: number[]) => view({ clusters: ids.map(cl) })
+
+  test('select remembers the clusters around the chosen one, nearest first', async () => {
+    const { store } = setup({ view: grid(1, 2, 3, 4) })
+    await flush()
+    store.select(3)
+    expect(store.memory.selectedClusterId).toBe(3)
+    expect(store.memory.near).toEqual({ id: 3, after: [4], before: [2, 1] })
+  })
+
+  test('the neighbours outlive the cluster: a reload without it keeps them', async () => {
+    const { store } = setup({ views: [grid(1, 2, 3, 4), grid(1, 2, 4)] })
+    await flush()
+    store.select(3)
+    await store.reload()
+    expect(store.clusters()?.map((c) => c.id)).toEqual([1, 2, 4])
+    expect(store.memory.near).toEqual({ id: 3, after: [4], before: [2, 1] })
+    // Selecting the gone cluster again (Focus, the page's own effect) keeps them too.
+    store.select(3)
+    expect(store.memory.near).toEqual({ id: 3, after: [4], before: [2, 1] })
+  })
+
+  test('the neighbours follow the grid while the chosen cluster is in it', async () => {
+    const { store } = setup({ views: [grid(1, 2, 3), grid(1, 2, 5, 3)] })
+    await flush()
+    store.select(2)
+    await store.reload()
+    expect(store.memory.near).toEqual({ id: 2, after: [5, 3], before: [1] })
+  })
+
+  test('a cluster never seen has no neighbours; null clears them', async () => {
+    const { store } = setup({ view: grid(1, 2) })
+    await flush()
+    store.select(2)
+    store.select(9)
+    expect(store.memory.near).toBeNull()
+    store.select(1)
+    store.select(null)
+    expect(store.memory.selectedClusterId).toBeNull()
+    expect(store.memory.near).toBeNull()
+  })
+})
+
 describe('createFolderStores', () => {
   test('one store per open folder, dropped when the session leaves it', () => {
     const session = fakeSession(OPEN())

@@ -1,7 +1,7 @@
 {
   "browser": "chromium 158.0.8127.18",
   "extractor": "16c3cecaf9db247f",
-  "sourceDigest": "aff66a2269b9f26b945531521815baeb5bfa1b542c8877c8c1288bae4a6b228a",
+  "sourceDigest": "d90939b268c829f6c0fce2eb952af7679992ecf1f599745b74b923cf5c690bcb",
   "states": {
     "100": {
       "hash": "5cf695feb3f6c50cb055a29913c4bf2dba69c190dd920bcb095aa0f98d4780ae",
@@ -778,12 +778,12 @@
       }
     },
     "40": {
-      "hash": "95066dca3582ba54dfe90838e62ba137cb9b32138f40623f23bcd466ca3979cf",
+      "hash": "a5917f8ef1f0b111494d7e9de35f72ef0daea75880a7f2337e338c2c162a936c",
       "label": "Error screen (a screen failed to render, and so did the Library)",
       "variants": {
-        "default/dark/macos": "e582c045a6b0f0525efab7ffb6b689b0e92b278b638da9e626b6367ba0603ef6",
-        "large/dark/macos": "8cff5cf3cbc9f1861d10329858a2e225d235e37680c0fca201e460f33b4d097b",
-        "min/dark/macos": "66d1e59a639f458c037e823e0e96d0b03be62928cd1a7e370e1be658f4a9528e"
+        "default/dark/macos": "18da1f9fc88328c49288d422c50690e7b9e098a765b5b6d63db182f2d05b3282",
+        "large/dark/macos": "4e6ed9c1d3d6448d7e300f4a6a4128df9e8c6352ff3de378bf90ba0259689e65",
+        "min/dark/macos": "88af0ca83f7b09f3a64ca5e79513046d4c311bae0574567fd9bc7376fc0ff810"
       }
     },
     "400": {
@@ -1183,12 +1183,12 @@
       }
     },
     "720": {
-      "hash": "04d414b7bb15d33e2ce90272cec0bd46a09a9a88bd336982b9a4a014dbc9b4fb",
+      "hash": "aacdddb908feea897ec967469c2355aee3fe87be79313d7f81861b9ccee8a801",
       "label": "“Remove from Library” alert",
       "variants": {
-        "default/dark/macos": "a7f60f0f55caf08094c22c869c11a27262aa2a2566bf739e2577ec61bca09a7f",
-        "large/dark/macos": "60fdbff80dd6fa5b4f3831e9fe6cddec3e6a8230a2ea596ff259d93884b43427",
-        "min/dark/macos": "adbfb133071b9f1583057da74189ccce551ab2f6643bcd16740dd05f03234956"
+        "default/dark/macos": "2fb953e61233c9ba8941ebe714fe653606d6a685ebd44a5224b14952eb33f2f8",
+        "large/dark/macos": "05d8aacc0911f313eaa7193718ca9cdbf1f332bd1f38c1542770af2fa423da68",
+        "min/dark/macos": "ad5082da236b186561ca9d3a9b09367dfa43796e8b392be1b14703c4b331c1d2"
       }
     },
     "800": {
@@ -1246,12 +1246,12 @@
       }
     },
     "806": {
-      "hash": "981c9934ad348c359464d103e63ec54761b77703c0370376cc14f1a2d7012b51",
+      "hash": "7a0ea829e6063214f2a051157843a785a6c27b23b7905fd24043a4ebc6653004",
       "label": "Menu and alert replicas",
       "variants": {
-        "default/dark/macos": "c48bb5777f08232932a002749b893eda9b14dae5b04a31a2a6114899dd859a60",
-        "large/dark/macos": "c7670262b528045d8c18a129e98001bd2cdf438961a8c3d08a41fba308e5372a",
-        "min/dark/macos": "adc6c8993940d6402dd26de0c287977f63a8dc73fed4dc8a2107f8980cdd4846"
+        "default/dark/macos": "7ae46a58b9c2cc7d0b06d93974aeba9b0f1ae6600039e4ecffc67badde339111",
+        "large/dark/macos": "15099c8e1ffcb7bfe0f1246961b6974c8aa77e670d44b953cdde48f7a2a0b225",
+        "min/dark/macos": "2a0bf3011fa8eadb0adfadec5312a921f22bd59556eb98cd9ffc69bcc008046c"
       }
     },
     "807": {

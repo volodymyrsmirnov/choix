@@ -392,8 +392,8 @@ Specified in `2026-11-12-builtin-grouping-and-quality-design.md`; in short:
   `package:mas` (`.pkg` with provisioning profile), `clean`. Signing tasks
   read identities and profiles from environment variables and fail with a
   clear message when they are missing; none are needed for `build`/`test`.
-- Icons: `assets/icon/choix.icns`, the Icon Composer layers and
-  `favicon.svg` feed the bundle; `task icons` regenerates them.
+- Icons: `assets/icon/choix.icns` feeds the bundle; `task icons` rebuilds it
+  from the PNG master `assets/icon/choix-icon.png`.
 - Homebrew: a cask that installs the notarized `.app`; the v1 formula and
   `install.sh` are retired.
 - CI (`.github/workflows`): lint, Go tests, frontend build and unit tests,

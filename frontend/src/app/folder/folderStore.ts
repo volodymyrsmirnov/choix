@@ -115,10 +115,28 @@ export interface PickOutcome {
   result: PickResult
 }
 
+/**
+ * The clusters around a chosen cluster in the grid's order, nearest first, as
+ * the grid last held it. They outlive the cluster: when it leaves the grid
+ * (its photos rejected while hide_rejected_photos is on, a re-cluster), the
+ * cursor moves to the nearest one still shown instead of the top.
+ */
+export interface Neighbours {
+  /** The cluster they surround. */
+  id: number
+  /** The clusters after it in the grid, nearest first. */
+  after: number[]
+  /** The clusters before it in the grid, nearest first. */
+  before: number[]
+}
+
 /** The filter, sort and active cluster the Folder page last showed (v1 kept them for the page lifetime). */
 export interface FolderMemory {
   filter: { query: string; device: string; sort: 'time-asc' | 'time-desc' }
+  /** Set through FolderStore.select, which keeps `near` with it. */
   selectedClusterId: number | null
+  /** The neighbours of selectedClusterId while it was last in the grid; null when it never was. */
+  near: Neighbours | null
   /** The page was shown before on this store: restore the memory and the router's scroll. */
   visited: boolean
 }
@@ -159,6 +177,8 @@ export interface FolderStore extends UndoTarget {
   member(fileId: number): Member | undefined
   /** The Folder page's view memory (mutable; not observed). */
   readonly memory: FolderMemory
+  /** The Folder page's cursor (or Focus's cluster) moved: remember it and, while it is in the grid, its neighbours. */
+  select(clusterId: number | null): void
   /** The Folder page opened Focus at a thumbnail: remember the file for Focus. */
   setFocusEntry(clusterId: number, fileId: number | undefined): void
   /** Focus's starting file for the cluster, once (then forgotten). */
@@ -300,7 +320,19 @@ export function createFolderStore(deps: FolderStoreDeps): FolderStore {
   let stopped = true
   let reconcile: Setter<FolderData> | null = null
   const focusEntries = new Map<number, number>()
-  const memory: FolderMemory = { filter: { query: '', device: '', sort: 'time-asc' }, selectedClusterId: null, visited: false }
+  const memory: FolderMemory = { filter: { query: '', device: '', sort: 'time-asc' }, selectedClusterId: null, near: null, visited: false }
+  /** memory.near for the selected cluster from the grid as it is now; kept as it was when the cluster is not in it. */
+  const noteNeighbours = () => {
+    const id = memory.selectedClusterId
+    if (id === null) {
+      memory.near = null
+      return
+    }
+    const ids = (data.get().value?.clusters ?? []).map((c) => c.id)
+    const at = ids.indexOf(id)
+    if (at >= 0) memory.near = { id, after: ids.slice(at + 1), before: ids.slice(0, at).reverse() }
+    else if (memory.near?.id !== id) memory.near = null
+  }
 
   /** `d` with the marks that belong over a load begun at `since` (0: every one this session made). */
   const overlay = (d: FolderData, since = 0): FolderData => {
@@ -451,6 +483,14 @@ export function createFolderStore(deps: FolderStoreDeps): FolderStore {
   }
   snap = build()
   data.subscribe(recompute)
+  // The neighbours follow every change of the grid while the selected cluster is in it.
+  let noted: FolderData | undefined
+  data.subscribe(() => {
+    const v = data.get().value
+    if (v === noted) return
+    noted = v
+    noteNeighbours()
+  })
 
   const findMember = (fileId: number): Member | undefined => {
     for (const c of data.get().value?.clusters ?? []) {
@@ -573,6 +613,10 @@ export function createFolderStore(deps: FolderStoreDeps): FolderStore {
     cluster: (id) => data.get().value?.clusters.find((c) => c.id === id),
     member: findMember,
     memory,
+    select(clusterId) {
+      memory.selectedClusterId = clusterId
+      noteNeighbours()
+    },
     setFocusEntry(clusterId, fileId) {
       focusEntries.clear()
       if (fileId !== undefined) focusEntries.set(clusterId, fileId)

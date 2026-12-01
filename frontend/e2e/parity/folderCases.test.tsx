@@ -158,6 +158,7 @@ describe("the app's session and stores, fed the fixture, give the screen the sce
         quality: (f.quality as QualityStatus | undefined) ?? null,
         filter,
         chosen: s.down ? (visible[s.down]?.id ?? null) : null,
+        near: null,
         openMenu: s.menu ?? null,
         toasts: { toasts: f.toasts ?? [], onUndoToast: () => {}, onDismissToast: () => {} },
         media: p.media,

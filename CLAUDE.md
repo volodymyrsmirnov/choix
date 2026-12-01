@@ -149,7 +149,7 @@ choix/
 │   ├── frontend-stub/        placeholder index.html for the Go embed
 │   └── config.yml            wails3 dev configuration
 ├── tools/design/             gate.py and gate_owner.py (design gate)
-├── assets/icon/              app icon set (task icons)
+├── assets/icon/              app icon: PNG masters and choix.icns (task icons)
 ├── testdata/                 checked-in fixtures (av/, exif/, fixtures/, imageio/, media/)
 ├── docs/
 │   ├── design/               the design gate: README.md, inventory.md, gate.json, ledger, changes/
@@ -180,7 +180,7 @@ Everything goes through [Task](https://taskfile.dev) (`task --list`). Every Go c
 | `task run:server` | The server build (no window, test-support bindings) with its data in `.tmp/data`. |
 | `task bindings` · `task bindings:check` | Regenerate the committed TypeScript bindings in `frontend/bindings`; the check fails when they differ (CI runs it). |
 | `task fmt` · `task lint` | `gofmt -s -w .` · `go vet` and golangci-lint. **Lint must be 0 issues** before a commit. |
-| `task icons` · `task clean` | Regenerate `assets/icon/` · remove `bin/`, `frontend/dist/`, `.tmp/`. |
+| `task icons` · `task clean` | Rebuild `assets/icon/choix.icns` from `assets/icon/choix-icon.png` · remove `bin/`, `frontend/dist/`, `.tmp/`. |
 
 Tests, and what each proves:
 
