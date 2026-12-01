@@ -22,8 +22,11 @@ func TestBuild_RealImageIOSizing(t *testing.T) {
 	dng := e.add("Day1/IMG_0003.DNG", "photo", fixture(t, platformtest.MakeNativeDNG(t, platformtest.NativeDNG{
 		Width: 300, Height: 600, RawWidth: 450, RawHeight: 900,
 	})))
+	// ImageIO cannot read this synthetic RAF (as macOS 15 cannot read
+	// recent X-Trans RAFs): its tiers come from the JPEG behind its header.
+	raf := e.add("Day1/DSCF0002.RAF", "photo", fixture(t, platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 500, 1000))))
 	notJPEG := e.add("Day1/fake.jpg", "photo", []byte("this is not a JPEG"))
-	for _, id := range []int64{jpg, dng, notJPEG} {
+	for _, id := range []int64{jpg, dng, raf, notJPEG} {
 		_ = e.build(id)
 	}
 
@@ -33,5 +36,8 @@ func TestBuild_RealImageIOSizing(t *testing.T) {
 	e.wantStatus(dng, "thumbed")
 	e.wantSize(dng, TierThumb, 256, 512)
 	e.wantSize(dng, TierPreview, 300, 600)
+	e.wantStatus(raf, "thumbed")
+	e.wantSize(raf, TierThumb, 256, 512)
+	e.wantSize(raf, TierPreview, 500, 1000)
 	e.wantFailed(notJPEG, "")
 }

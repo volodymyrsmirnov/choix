@@ -552,13 +552,13 @@ tasks:
       - go test -tags smoke {{.CLI_ARGS}} ./internal/e2e/
 
   rawsamples:fetch:
-    desc: 'Download the public camera RAW samples listed in testdata/rawsamples.txt into .tmp/rawsamples/ and check their SHA-256 (developer convenience; the app, CI and task test never download anything)'
+    desc: 'Download the public camera RAW samples listed in testdata/rawsamples.txt into .tmp/rawsamples/ and check their SHA-256 (for developers and the RAW samples workflow; the app and task test never download anything)'
     cmds:
       - cmd: |
           set -eu
           [ -s testdata/rawsamples.txt ] || { echo "testdata/rawsamples.txt is missing" >&2; exit 1; }
           mkdir -p .tmp/rawsamples
-          grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence _ url; do
+          grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence _ _ url; do
             out=".tmp/rawsamples/$name"
             if [ -f "$out" ] && echo "$sum  $out" | shasum -a 256 -c --status; then continue; fi
             echo "fetch $name ($licence)"

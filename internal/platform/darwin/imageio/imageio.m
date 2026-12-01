@@ -348,21 +348,29 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 			int pending = override ? o : 1;
 			size_t tw, th;
 			orientedSize(thumb, pending, &tw, &th);
-			// The hint comes from the RAW's own size, but a preview can have
-			// another aspect (a camera's 16:9 or 1:1 crop mode) and ImageIO
-			// can stop at the RAW's size on a first request (Canon sRAW and
-			// mRAW): either leaves a preview that is narrower than the limit
-			// although the camera stored a wider one. Ask once more, with
-			// the hint that brings this preview's shape to the width limit,
-			// and keep the wider result.
+			// The hint comes from the RAW's own size, so a preview narrower
+			// than the limit gets one more request in two cases:
+			//  - its shape differs from the RAW's (a camera's 16:9 or 1:1
+			//    crop mode, shown in portrait), so a hint from this
+			//    preview's shape is larger;
+			//  - it is exactly the RAW's reported size: on a first request
+			//    ImageIO stops there for Canon sRAW and mRAW files, and the
+			//    same request on the same source then returns the wider
+			//    preview (observed on macOS 27; the CR2 sRAW and 80D samples
+			//    in testdata/rawsamples.txt pin it).
+			// The wider result is kept, and only when it has the first one's
+			// shape: a file whose orientation tags disagree must not change
+			// from portrait to landscape between tiers.
+			size_t rawW = (o >= 5) ? (size_t)h : (size_t)w, rawH = (o >= 5) ? (size_t)w : (size_t)h;
 			if (embedded && fit_width && tw > 0 && tw < (size_t)limit) {
 				long again = (long)llround((double)limit * (double)MAX(tw, th) / (double)tw);
 				again = MIN(MAX(again, hint), 16 * (long)limit);
-				CGImageRef retry = make(again);
+				BOOL atRawSize = w > 0 && h > 0 && tw == rawW && th == rawH;
+				CGImageRef retry = (again > hint || atRawSize) ? make(again) : NULL;
 				if (retry != NULL) {
 					size_t rw, rh;
 					orientedSize(retry, pending, &rw, &rh);
-					if (rw > tw) {
+					if (rw > tw && (rw > rh) == (tw > th)) {
 						CGImageRelease(thumb);
 						thumb = retry;
 						tw = rw;

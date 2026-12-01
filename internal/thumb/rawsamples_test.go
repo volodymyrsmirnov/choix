@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
-	"github.com/volodymyrsmirnov/choix/internal/platform"
+	"github.com/volodymyrsmirnov/choix/internal/meta"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/imageio"
 	"github.com/volodymyrsmirnov/choix/internal/scanner"
 )
@@ -44,6 +46,7 @@ func TestRawSamples(t *testing.T) {
 		t.Fatalf("read %s: %v", dir, err)
 	}
 	want := rawSampleSizes(t)
+	macOS := macOSMajor(t)
 	stills := imageio.New()
 	ctx := context.Background()
 	n := 0
@@ -54,17 +57,24 @@ func TestRawSamples(t *testing.T) {
 		n++
 		path := filepath.Join(dir, e.Name())
 		t.Run(e.Name(), func(t *testing.T) {
-			props, err := stills.Properties(ctx, platform.ImageInput{Path: path})
-			if err != nil {
-				t.Fatalf("Properties: %v", err)
+			if need := want[e.Name()].minMacOS; macOS < need {
+				t.Skipf("needs macOS %d (this is %d): ImageIO here cannot read it", need, macOS)
 			}
-			tiff, _ := props["{TIFF}"].(map[string]any)
-			exif, _ := props["{Exif}"].(map[string]any)
-			camera := strings.TrimSpace(asString(tiff["Make"]) + " " + asString(tiff["Model"]))
-			if asString(tiff["Make"]) == "" || asString(tiff["Model"]) == "" {
+			// The metadata the app stores, through the app's reader (with
+			// its RAF fallback).
+			rec, err := (&meta.NativeReader{Stills: stills}).Read(ctx, path)
+			if err != nil {
+				t.Fatalf("metadata: %v", err)
+			}
+			m, err := meta.Parse(rec)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			camera := strings.TrimSpace(m.Make + " " + m.Model)
+			if strings.TrimSpace(m.Make) == "" || strings.TrimSpace(m.Model) == "" {
 				t.Errorf("camera = %q; want a make and a model", camera)
 			}
-			if asString(exif["DateTimeOriginal"]) == "" {
+			if m.DateTimeOriginal.IsZero() {
 				t.Errorf("no DateTimeOriginal")
 			}
 
@@ -91,8 +101,8 @@ func TestRawSamples(t *testing.T) {
 			// mean the preview was missed), and each smaller tier is that
 			// preview brought to its limit.
 			full := widths[WidthFullJPEG]
-			if w, ok := want[e.Name()]; ok && sizes[0] != w {
-				t.Errorf("full tier %s; want %s (testdata/rawsamples.txt)", sizes[0], w)
+			if w, ok := want[e.Name()]; ok && sizes[0] != w.full {
+				t.Errorf("full tier %s; want %s (testdata/rawsamples.txt)", sizes[0], w.full)
 			}
 			if full < minEmbeddedWidth {
 				t.Errorf("full tier %d wide; want the embedded preview, at least %d", full, minEmbeddedWidth)
@@ -124,30 +134,50 @@ func TestRawSamples(t *testing.T) {
 	}
 }
 
-// rawSampleSizes reads testdata/rawsamples.txt: each sample's expected
-// full-size tier ("WxH"), measured from its embedded JPEGs independently of
-// ImageIO, by local name.
-func rawSampleSizes(t *testing.T) map[string]string {
+// rawSample is one line of testdata/rawsamples.txt.
+type rawSample struct {
+	full     string // the expected full-size tier, "WxH"
+	minMacOS int    // the first macOS whose ImageIO reads it (14 when any does)
+}
+
+// rawSampleSizes reads testdata/rawsamples.txt by local name: each
+// sample's expected full-size tier, measured from its embedded JPEGs
+// independently of ImageIO, and the macOS it needs.
+func rawSampleSizes(t *testing.T) map[string]rawSample {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "rawsamples.txt"))
 	if err != nil {
 		t.Fatalf("read the sample list: %v", err)
 	}
-	out := map[string]string{}
+	out := map[string]rawSample{}
 	for line := range strings.SplitSeq(string(data), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
 			continue
 		}
-		if len(f) != 5 {
-			t.Fatalf("sample list line %q: want 5 fields", line)
+		if len(f) != 6 {
+			t.Fatalf("sample list line %q: want 6 fields", line)
 		}
-		out[f[0]] = f[3]
+		need, err := strconv.Atoi(strings.TrimPrefix(f[4], "macos"))
+		if err != nil {
+			t.Fatalf("sample list line %q: macOS field: %v", line, err)
+		}
+		out[f[0]] = rawSample{full: f[3], minMacOS: need}
 	}
 	return out
 }
 
-func asString(v any) string {
-	s, _ := v.(string)
-	return strings.TrimSpace(s)
+// macOSMajor returns the running macOS's major version.
+func macOSMajor(t *testing.T) int {
+	t.Helper()
+	v, err := syscall.Sysctl("kern.osproductversion")
+	if err != nil {
+		t.Fatalf("macOS version: %v", err)
+	}
+	major, _, _ := strings.Cut(v, ".")
+	n, err := strconv.Atoi(major)
+	if err != nil {
+		t.Fatalf("macOS version %q: %v", v, err)
+	}
+	return n
 }

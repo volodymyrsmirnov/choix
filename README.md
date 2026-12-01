@@ -56,7 +56,9 @@ RAW files open as fast as JPEGs: Choix shows the largest preview your camera
 stores inside each RAW, through Apple's own RAW support, and decodes the RAW
 itself only for a file that has no usable preview. Every format is checked against
 public sample files from several generations of each maker's cameras
-(`task rawsamples:fetch`, `task test:rawsamples`). Shooting RAW+JPEG? Both
+(`task rawsamples:fetch`, `task test:rawsamples`) on macOS 15, 26 and 27. A RAW
+from a camera newer than your macOS may not open until macOS supports it;
+Fujifilm RAF always opens. Shooting RAW+JPEG? Both
 files appear, normally side by side in the same group; pick whichever you want copied.
 
 ![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)

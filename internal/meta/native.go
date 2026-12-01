@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/volodymyrsmirnov/choix/internal/platform"
+	"github.com/volodymyrsmirnov/choix/internal/rafjpeg"
 )
 
 // Reader produces a file's metadata record: a JSON array holding one object
@@ -84,10 +85,32 @@ func (n *NativeReader) readVideo(ctx context.Context, absPath string, fi FileInf
 // container. Its size is what ImageIO reports, {Exif} PixelXDimension
 // first: for a RAF that is still the embedded JPEG's, as in v1; for most
 // other RAWs the image size (spec 2026-12-01 §4).
+//
+// A RAF whose container ImageIO cannot read (an error, or properties without
+// a make: macOS 15 and recent X-Trans RAFs) is read from the JPEG behind its
+// header instead, as 2.3 read every RAF; it carries the same make, model,
+// serial and dates.
 func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInfo) (map[string]any, error) {
 	props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, fmt.Errorf("image properties: %w", ctxErr)
+	}
+	if (err != nil || !hasMake(props)) && rafjpeg.Is(absPath) {
+		if jpg, jerr := rafjpeg.Embedded(absPath); jerr == nil {
+			if jprops, jerr := n.Stills.Properties(ctx, platform.ImageInput{Data: jpg}); jerr == nil {
+				props, err = jprops, nil
+			}
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("image properties: %w", err)
 	}
 	return FromImageIO(props, fi), nil
+}
+
+// hasMake reports whether ImageIO's properties name the camera's make.
+func hasMake(props map[string]any) bool {
+	tiff, _ := props["{TIFF}"].(map[string]any)
+	s, _ := tiff["Make"].(string)
+	return strings.TrimSpace(s) != ""
 }

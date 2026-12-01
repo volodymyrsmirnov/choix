@@ -414,3 +414,32 @@ func TestBackfillDeviceKey_OnNativeRow(t *testing.T) {
 		t.Errorf("device_key after backfill = %q, want %q", got.DeviceKey.String, wantKey)
 	}
 }
+
+// A RAF whose container this macOS cannot read (no make in its properties)
+// is read from the JPEG behind its header, as 2.3 read every RAF: the same
+// device key.
+func TestNativeReader_UnreadableRAFReadsItsEmbeddedJPEG(t *testing.T) {
+	embedded := platformtest.MakeJPEG(t, 160, 107)
+	path := platformtest.MakeRAF(t, embedded)
+	for name, stills := range map[string]*platformtest.Stills{
+		"no make": {Props: map[string]map[string]any{
+			path: {"PixelWidth": 0},
+			"":   loadDict(t, "imageio", "fuji_raf_jpeg.json"),
+		}},
+		"error": {
+			Props: map[string]map[string]any{"": loadDict(t, "imageio", "fuji_raf_jpeg.json")},
+			Fail:  map[string]error{path: errors.New("cannot read")},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
+			calls := stills.Calls()
+			if len(calls) != 2 || calls[0].Path != path || !bytes.Equal(calls[1].Data, embedded) {
+				t.Fatalf("Properties calls = %+v; want the path, then the embedded JPEG", calls)
+			}
+			if got, want := DeviceKey(m), fujiDeviceKey(t); got != want {
+				t.Errorf("DeviceKey = %q, want %q", got, want)
+			}
+		})
+	}
+}
