@@ -688,3 +688,36 @@ func TestVisionFake_FailAndGate(t *testing.T) {
 		t.Fatalf("held FeaturePrint err = %v; want context.DeadlineExceeded", err)
 	}
 }
+
+// With Embedded and ReadPaths, a path without a size in Props is sized from
+// the widest JPEG embedded in the file, as ImageIO uses a RAW's preview; a
+// file with none fails like an undecodable RAW. The call records Embedded.
+func TestFakeStills_EmbeddedSizesFromTheEmbeddedJPEG(t *testing.T) {
+	raf := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 600, 400))
+	dng := platformtest.MakeDNG(t, platformtest.DNGOptions{
+		RawStrip: make([]byte, 64),
+		Previews: []platformtest.DNGPreview{
+			{JPEG: platformtest.MakeJPEG(t, 160, 120)},
+			{JPEG: platformtest.MakeJPEG(t, 800, 1200)},
+		},
+	})
+	bare := platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: make([]byte, 64)})
+	s := &platformtest.Stills{ReadPaths: true}
+	ctx := context.Background()
+
+	img, err := s.Thumbnail(ctx, platform.ImageInput{Path: raf, Embedded: true}, 256, platform.FitWidth)
+	if err != nil || img.Width != 256 || img.Height != 171 {
+		t.Fatalf("RAF = %dx%d, %v; want 256x171, nil", img.Width, img.Height, err)
+	}
+	img, err = s.Thumbnail(ctx, platform.ImageInput{Path: dng, Embedded: true}, 400, platform.FitWidth)
+	if err != nil || img.Width != 400 || img.Height != 600 {
+		t.Fatalf("DNG = %dx%d, %v; want 400x600 from the widest preview, nil", img.Width, img.Height, err)
+	}
+	if _, err := s.Thumbnail(ctx, platform.ImageInput{Path: bare, Embedded: true}, 64, platform.FitWidth); err == nil {
+		t.Fatal("a file without an embedded JPEG gave a thumbnail")
+	}
+	calls := s.Calls()
+	if len(calls) != 3 || !calls[0].Embedded {
+		t.Fatalf("calls = %+v; want three, recording Embedded", calls)
+	}
+}

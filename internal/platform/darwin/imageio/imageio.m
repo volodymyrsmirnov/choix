@@ -276,7 +276,7 @@ static CGImageRef createRendered(CGImageRef img, int o, size_t outW, size_t outH
 }
 
 ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, size_t len,
-	int limit, int fit_width, int orientation) {
+	int limit, int fit_width, int orientation, int embedded) {
 	return guarded(^ChoixImageIOResult {
 		CGImageSourceRef src = NULL;
 		CFDictionaryRef props = NULL;
@@ -301,8 +301,13 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 				o = 1;
 			}
 
+			// A RAW's embedded preview is the camera's JPEG: using it avoids
+			// a RAW decode. Any other source is decoded in full, since its
+			// embedded thumbnail is a small EXIF one.
+			CFStringRef from = embedded ? kCGImageSourceCreateThumbnailFromImageIfAbsent
+			                            : kCGImageSourceCreateThumbnailFromImageAlways;
 			NSDictionary *opts = @{
-				(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
+				(__bridge NSString *)from : @YES,
 				(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
 				(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(maxPixelSize(w, h, o, limit, fit_width)),
 			};

@@ -41,8 +41,10 @@ type Stills struct {
 	// ReadPaths makes Thumbnail size a Path input that has no size in Props
 	// from the file itself: the file is opened read-only and its JPEG header
 	// decoded, and the call fails, as a native decode does, when it cannot be
-	// read or is not a JPEG. Without it such an input is a limit×limit
-	// square.
+	// read or is not a JPEG. With Embedded the size is that of the widest JPEG
+	// embedded anywhere in the file that decodes completely, as ImageIO uses
+	// a RAW's preview, and the call fails when there is none. Without
+	// ReadPaths such an input is a limit×limit square.
 	ReadPaths bool
 
 	mu    sync.Mutex
@@ -60,6 +62,7 @@ type StillsCall struct {
 	Path        string
 	Data        []byte
 	Orientation int
+	Embedded    bool
 	// Limit and Fit are Thumbnail's arguments; zero for Properties.
 	Limit int
 	Fit   platform.Fit
@@ -144,7 +147,7 @@ func (s *Stills) Thumbnail(ctx context.Context, in platform.ImageInput, limit in
 	if fit != platform.FitWidth && fit != platform.FitLongSide {
 		return platform.Image{}, fmt.Errorf("platformtest: thumbnail: unknown fit %d", fit)
 	}
-	s.record(StillsCall{Method: "Thumbnail", Path: in.Path, Data: in.Data, Orientation: in.Orientation, Limit: limit, Fit: fit})
+	s.record(StillsCall{Method: "Thumbnail", Path: in.Path, Data: in.Data, Orientation: in.Orientation, Embedded: in.Embedded, Limit: limit, Fit: fit})
 	return platform.Detach(ctx, func() (platform.Image, error) {
 		wait(s.Gate)
 		if err := s.Fail[key]; err != nil {
@@ -168,6 +171,11 @@ func (s *Stills) Thumbnail(ctx context.Context, in platform.ImageInput, limit in
 			switch {
 			case okW && okH && pw > 0 && ph > 0:
 				w, h = pw, ph
+			case s.ReadPaths && in.Embedded:
+				var rerr error
+				if w, h, rerr = embeddedJPEGSize(in.Path); rerr != nil {
+					return platform.Image{}, fmt.Errorf("platformtest: thumbnail: %w", rerr)
+				}
 			case s.ReadPaths:
 				var rerr error
 				if w, h, rerr = jpegFileSize(in.Path); rerr != nil {
@@ -244,6 +252,32 @@ func jpegFileSize(path string) (int, int, error) {
 		return 0, 0, fmt.Errorf("decode %s: %w", path, err)
 	}
 	return cfg.Width, cfg.Height, nil
+}
+
+// embeddedJPEGSize reads the file at path and returns the size of the
+// widest JPEG that starts anywhere in it and decodes completely.
+func embeddedJPEGSize(path string) (int, int, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // a test fixture chosen by the test; only read
+	if err != nil {
+		return 0, 0, fmt.Errorf("read %s: %w", path, err)
+	}
+	w, h := 0, 0
+	for i := 0; i+3 <= len(data); i++ {
+		if data[i] != 0xFF || data[i+1] != 0xD8 || data[i+2] != 0xFF {
+			continue
+		}
+		img, err := jpeg.Decode(bytes.NewReader(data[i:]))
+		if err != nil {
+			continue
+		}
+		if b := img.Bounds(); b.Dx() > w {
+			w, h = b.Dx(), b.Dy()
+		}
+	}
+	if w == 0 {
+		return 0, 0, fmt.Errorf("%s has no embedded JPEG that decodes", path)
+	}
+	return w, h, nil
 }
 
 // propsCopy returns a shallow copy of props, never nil.
