@@ -16,7 +16,7 @@
   <a href="https://volodymyr.smirnov.im/writing/choix-2/">Blog post</a>
 </p>
 
-![The Library: every folder of photos, grouped by month, with how many you have picked and rejected](docs/screenshots/library.jpg)
+![The Library: every folder of photos, grouped by month, with how many you have picked and rejected](docs/screenshots/library.webp)
 
 ## What it does
 
@@ -42,9 +42,9 @@ for Lightroom, Luminar Neo or any other editor.
 > Walk in with a 2 000-photo trip dump, walk out an hour later with a
 > `picks/` folder ready to edit.
 
-![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.jpg)
+![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)
 
-![Focus, comparing two near-identical shots side by side: one picked, one rejected](docs/screenshots/focus-compare.jpg)
+![Focus, comparing two near-identical shots side by side: one picked, one rejected](docs/screenshots/focus-compare.webp)
 
 ## Install
 
