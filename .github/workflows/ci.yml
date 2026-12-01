@@ -20,15 +20,15 @@ jobs:
     # macos-latest is Apple Silicon (arm64); the app is built for arm64 only.
     runs-on: macos-latest
     # Every Go command runs with the Taskfile's environment (its &go-env
-    # anchor): arm64 only, deployment target macOS 14.0. No signing secret is
+    # anchor): arm64 only, deployment target macOS 15.0. No signing secret is
     # used: task package signs the bundle ad hoc (sign:dev).
     env:
       GOOS: darwin
       GOARCH: arm64
       CGO_ENABLED: '1'
-      MACOSX_DEPLOYMENT_TARGET: '14.0'
-      CGO_CFLAGS: -O2 -g -mmacosx-version-min=14.0
-      CGO_LDFLAGS: -O2 -g -mmacosx-version-min=14.0
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+      CGO_CFLAGS: -O2 -g -mmacosx-version-min=15.0
+      CGO_LDFLAGS: -O2 -g -mmacosx-version-min=15.0
     steps:
       - uses: actions/checkout@v4
 

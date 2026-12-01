@@ -13,7 +13,7 @@
 package workspace
 
 /*
-#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=14.0
+#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=15.0
 #cgo LDFLAGS: -framework Foundation -framework AppKit
 #include <stdlib.h>
 #include "workspace.h"

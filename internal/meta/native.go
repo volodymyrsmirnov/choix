@@ -100,8 +100,15 @@ func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInf
 		jpg, jerr := rafjpeg.Embedded(absPath)
 		switch {
 		case jerr == nil:
-			if jprops, jerr := n.Stills.Properties(ctx, platform.ImageInput{Data: jpg}); jerr == nil {
+			jprops, jerr := n.Stills.Properties(ctx, platform.ImageInput{Data: jpg})
+			switch {
+			case jerr == nil:
 				props, err = jprops, nil
+			case err == nil:
+				// The container named no camera and its JPEG cannot be
+				// read either: a failure (retried after an upgrade), not a
+				// record of an unknown camera.
+				err = fmt.Errorf("embedded JPEG: %w", jerr)
 			}
 		case !errors.Is(jerr, rafjpeg.ErrNoPreview):
 			// An I/O error (the volume went away): not this file's fault,

@@ -358,12 +358,6 @@ func (r *FilesRepo) NewWalkRun() (int64, error) {
 	return run, nil
 }
 
-// retried is the condition, on a files row, under which a walk that finds
-// the file unchanged sends it through the stages again: it was missing, or
-// it is a camera RAW that failed (ImageIO on an older macOS cannot read
-// every RAW; a newer one may).
-const retried = `(scan_status = 'missing' OR (scan_status = 'failed' AND format = 'raf'))`
-
 // UpsertOnRescan records that the walk of generation run found the file f
 // on disk: it inserts a new files row for f.Path, or updates the existing
 // row, and stamps run on it (seen_run).
@@ -372,8 +366,7 @@ const retried = `(scan_status = 'missing' OR (scan_status = 'failed' AND format 
 // metadata are preserved (so a re-scan never re-triggers thumb generation or
 // analysis for unchanged files) — except that a row marked 'missing' goes
 // back to 'discovered': the file is there again, and the stages, which are
-// idempotent, take it up once more. So does a failed camera RAW: the macOS
-// that failed to read it may have been upgraded. Its pick record is not touched. When
+// idempotent, take it up once more. Its pick record is not touched. When
 // anything differs, scan_status resets to 'discovered' so downstream stages
 // re-run on the new contents; the quality rating described the old bytes,
 // so it is cleared as well.
@@ -398,12 +391,10 @@ func (r *FilesRepo) UpsertOnRescan(f File, run int64) (id int64, inserted bool, 
 		return existing.ID, true, nil
 	}
 	if existing.Size == f.Size && existing.Mtime == f.Mtime && existing.ContentHash == f.ContentHash {
-		// Unchanged: stamp the walk. A missing row is back; a failed camera
-		// RAW (format 'raf') is tried again, since a newer macOS may read
-		// what an older one could not.
+		// Unchanged: stamp the walk; a missing row is back.
 		_, err = r.db.ExecContext(context.Background(), `UPDATE files SET seen_run = ?,
-			error       = CASE WHEN `+retried+` THEN NULL ELSE error END,
-			scan_status = CASE WHEN `+retried+` THEN 'discovered' ELSE scan_status END
+			error       = CASE WHEN scan_status = 'missing' THEN NULL ELSE error END,
+			scan_status = CASE WHEN scan_status = 'missing' THEN 'discovered' ELSE scan_status END
 			WHERE id = ?`, run, existing.ID)
 		if err != nil {
 			return 0, false, fmt.Errorf("UpsertOnRescan: mark %s seen: %w", f.Path, err)
@@ -417,6 +408,26 @@ func (r *FilesRepo) UpsertOnRescan(f File, run int64) (id int64, inserted bool, 
 		return 0, false, fmt.Errorf("UpsertOnRescan: update %s: %w", f.Path, err)
 	}
 	return existing.ID, false, nil
+}
+
+// RetryFailedRAW sends every failed camera RAW (format 'raf') back to
+// 'discovered', its error cleared, so the stages try it again: ImageIO on
+// an older macOS cannot read every RAW, and the macOS or the app may have
+// been upgraded since. It returns how many rows it reset. Picks, ratings and
+// prints are not touched. The session calls it once per environment (see
+// session.rawRetryEnv), after a walk that completed, so a file that still
+// cannot be read is not re-processed on every folder open.
+func (r *FilesRepo) RetryFailedRAW(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE files SET scan_status = 'discovered', error = NULL WHERE scan_status = 'failed' AND format = 'raf'`)
+	if err != nil {
+		return 0, fmt.Errorf("retry failed RAWs: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("retry failed RAWs: %w", err)
+	}
+	return n, nil
 }
 
 // resetChanged rewrites the row id of a file whose content changed and

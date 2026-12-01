@@ -353,7 +353,7 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 			//  - its shape differs from the RAW's (a camera's 16:9 or 1:1
 			//    crop mode, shown in portrait), so a hint from this
 			//    preview's shape is larger;
-			//  - it is exactly the RAW's reported size: on a first request
+			//  - it stops at the RAW's reported width or height: on a first request
 			//    ImageIO stops there for Canon sRAW and mRAW files, and the
 			//    same request on the same source then returns the wider
 			//    preview (observed on macOS 27; the CR2 sRAW and 80D samples
@@ -365,7 +365,9 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 			if (embedded && fit_width && tw > 0 && tw < (size_t)limit) {
 				long again = (long)llround((double)limit * (double)MAX(tw, th) / (double)tw);
 				again = MIN(MAX(again, hint), 16 * (long)limit);
-				BOOL atRawSize = w > 0 && h > 0 && tw == rawW && th == rawH;
+				// Either side at the RAW's: a cropped (16:9) mRAW preview
+				// stops at the RAW's width with another height.
+				BOOL atRawSize = w > 0 && h > 0 && (tw == rawW || th == rawH);
 				CGImageRef retry = (again > hint || atRawSize) ? make(again) : NULL;
 				if (retry != NULL) {
 					size_t rw, rh;

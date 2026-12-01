@@ -323,38 +323,43 @@ func TestMarkMissingNotSeenHonoursItsContext(t *testing.T) {
 	}
 }
 
-// A camera RAW that failed (ImageIO on the user's macOS could not read it)
-// is tried again by the next walk that finds it unchanged: an upgraded
-// macOS may read it now. Any other failed file stays failed until it
-// changes.
-func TestUpsertOnRescanRetriesAFailedRAW(t *testing.T) {
+// RetryFailedRAW sends failed camera RAWs, and only them, back to
+// 'discovered' with no error; picks stay.
+func TestRetryFailedRAW(t *testing.T) {
 	s := newTestStore(t)
 	raw := File{Path: "Trip/DSC_0001.NEF", Size: 10, Mtime: 100, ContentHash: "h1", Kind: "photo", Format: "raf", ScanStatus: "discovered"}
 	jpg := File{Path: "Trip/broken.jpg", Size: 5, Mtime: 100, ContentHash: "h2", Kind: "photo", Format: "jpeg", ScanStatus: "discovered"}
+	ok := File{Path: "Trip/DSC_0002.NEF", Size: 7, Mtime: 100, ContentHash: "h3", Kind: "photo", Format: "raf", ScanStatus: "discovered"}
 	ids := map[string]int64{}
-	for _, f := range []File{raw, jpg} {
+	for _, f := range []File{raw, jpg, ok} {
 		id, err := s.Files().Insert(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Files().UpdateStatus(id, "failed", "thumb: decode: ImageIO made no thumbnail"); err != nil {
+		ids[f.Path] = id
+	}
+	for _, p := range []string{raw.Path, jpg.Path} {
+		if err := s.Files().UpdateStatus(ids[p], "failed", "thumb: decode: ImageIO made no thumbnail"); err != nil {
 			t.Fatal(err)
 		}
-		ids[f.Path] = id
+	}
+	if err := s.Files().UpdateStatus(ids[ok.Path], "analyzed", ""); err != nil {
+		t.Fatal(err)
 	}
 	pickFile(t, s, ids[raw.Path])
 
-	run := newWalkRun(t, s)
-	for _, f := range []File{raw, jpg} {
-		if _, _, err := s.Files().UpsertOnRescan(f, run); err != nil {
-			t.Fatalf("UpsertOnRescan(%s): %v", f.Path, err)
-		}
+	n, err := s.Files().RetryFailedRAW(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("RetryFailedRAW = %d, %v; want 1, nil", n, err)
 	}
 	if f, _ := s.Files().GetByID(ids[raw.Path]); f.ScanStatus != "discovered" || f.ErrMsg.Valid {
 		t.Errorf("failed RAW = status %q error %v; want discovered and no error", f.ScanStatus, f.ErrMsg)
 	}
 	if f, _ := s.Files().GetByID(ids[jpg.Path]); f.ScanStatus != "failed" || !f.ErrMsg.Valid {
 		t.Errorf("failed JPEG = status %q error %v; want it still failed", f.ScanStatus, f.ErrMsg)
+	}
+	if f, _ := s.Files().GetByID(ids[ok.Path]); f.ScanStatus != "analyzed" {
+		t.Errorf("analyzed RAW = status %q; want it untouched", f.ScanStatus)
 	}
 	if p, err := s.Picks().Get(ids[raw.Path]); err != nil || p.State != "picked" {
 		t.Errorf("pick = %+v, %v; want it kept", p, err)

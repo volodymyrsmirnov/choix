@@ -79,7 +79,7 @@ func TestRawSamples(t *testing.T) {
 			}
 
 			sizes := make([]string, 0, 3)
-			widths := map[int]int{}
+			widths, heights := map[int]int{}, map[int]int{}
 			for _, limit := range []int{WidthFullJPEG, WidthPreview, WidthThumb} {
 				start := time.Now()
 				img, err := Photo(ctx, stills, path, limit)
@@ -93,7 +93,7 @@ func TestRawSamples(t *testing.T) {
 				if limit == WidthPreview && took > rawSampleBudget {
 					t.Errorf("tier %d took %v; want under %v", limit, took, rawSampleBudget)
 				}
-				widths[limit] = img.Width
+				widths[limit], heights[limit] = img.Width, img.Height
 				sizes = append(sizes, fmt.Sprintf("%dx%d", img.Width, img.Height))
 			}
 			// The full tier is the largest preview the camera stored (no
@@ -108,6 +108,12 @@ func TestRawSamples(t *testing.T) {
 				t.Errorf("full tier %d wide; want the embedded preview, at least %d", full, minEmbeddedWidth)
 			}
 			for _, limit := range []int{WidthPreview, WidthThumb} {
+				// Same shape as the full tier, within ImageIO's rounding: a
+				// sideways tier fails here.
+				wantH := float64(heights[WidthFullJPEG]) * float64(widths[limit]) / float64(full)
+				if d := float64(heights[limit]) - wantH; d > 1.5 || d < -1.5 {
+					t.Errorf("tier %d is %dx%d; want the full tier's shape (height %.0f)", limit, widths[limit], heights[limit], wantH)
+				}
 				if want := min(limit, full); widths[limit] != want {
 					t.Errorf("tier %d is %d wide; want %d", limit, widths[limit], want)
 				}

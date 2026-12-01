@@ -475,3 +475,31 @@ func TestNativeReader_RAFFallbackCancelled(t *testing.T) {
 		t.Fatalf("Properties calls = %d; want 2", s.calls)
 	}
 }
+
+// A RAF that names no camera, whose header JPEG cannot be read either, is
+// a failure (retried after an upgrade), never a record of an unknown
+// camera; an I/O error reading the header (here: x.raf is a directory) is
+// returned as it is.
+func TestNativeReader_RAFFallbackErrors(t *testing.T) {
+	t.Run("JPEG unreadable", func(t *testing.T) {
+		path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 64, 43))
+		s := &platformtest.Stills{
+			Props: map[string]map[string]any{path: {"PixelWidth": 0}},
+			Fail:  map[string]error{"": errors.New("cannot read the JPEG")},
+		}
+		if _, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(context.Background(), path); err == nil {
+			t.Fatal("Read: want an error")
+		}
+	})
+	t.Run("I/O error", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "x.raf")
+		if err := os.Mkdir(dir, 0o755); err != nil { //nolint:gosec // test dir
+			t.Fatal(err)
+		}
+		s := &platformtest.Stills{Props: map[string]map[string]any{dir: {"PixelWidth": 0}}}
+		_, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(context.Background(), dir)
+		if err == nil || !strings.Contains(err.Error(), "embedded JPEG") {
+			t.Fatalf("Read = %v; want the header read's error", err)
+		}
+	})
+}

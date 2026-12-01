@@ -67,7 +67,7 @@ files appear, normally side by side in the same group; pick whichever you want c
 
 ## Install
 
-Choix needs macOS 14 or later on a Mac with Apple Silicon. There is no Intel
+Choix needs macOS 15 or later on a Mac with Apple Silicon. There is no Intel
 build. It is free.
 
 - **Mac App Store**: [Choix: Photo Culling](https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12).
@@ -226,7 +226,7 @@ imported: a sandboxed app cannot read them.
 
 ## Building from source
 
-You need macOS 14 or later on Apple Silicon, the Xcode command-line tools,
+You need macOS 15 or later on Apple Silicon, the Xcode command-line tools,
 [Go](https://go.dev) 1.26.2 or later, [bun](https://bun.sh),
 [golangci-lint](https://golangci-lint.run) and [Task](https://taskfile.dev).
 

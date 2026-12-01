@@ -57,6 +57,7 @@ FORMATS
 • Camera RAW from every major maker, using the preview the camera embeds: Canon (CR2, CR3), Nikon (NEF, NRW), Sony (ARW), Fujifilm (RAF), Olympus and OM System (ORF), Panasonic (RW2), Pentax (PEF) and DNG from any camera or phone.
 • HEIC, JPEG, TIFF and PNG photos.
 • MOV, MP4 and M4V videos.
+RAW support comes from macOS: a RAW from a camera, or a capture mode, newer than your macOS may not open until macOS supports it. Fujifilm RAF always opens.
 
 PRIVATE BY DESIGN
 • Nothing leaves your Mac. Choix makes no network requests, needs no account and collects no data.
@@ -69,13 +70,13 @@ SAFE WITH YOUR FILES
 • A pick is saved to disk before the app shows it as done.
 • Removing a folder from the Library only forgets it; nothing on disk is touched.
 
-Requires a Mac with Apple silicon and macOS 14 or later.
+Requires a Mac with Apple silicon and macOS 15 or later.
 ```
 
 ## What's New in 2.4
 
 ```
-Camera RAW from every major maker: Choix now reads Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW, Olympus and OM System ORF, Panasonic RW2 and Pentax PEF, alongside Fujifilm RAF and DNG. RAW files open as fast as JPEGs, because Choix uses the preview your camera stores inside each file.
+Camera RAW from every major maker: Choix now reads Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW, Olympus and OM System ORF, Panasonic RW2 and Pentax PEF, alongside Fujifilm RAF and DNG. RAW files open as fast as JPEGs, because Choix uses the preview your camera stores inside each file. RAW support comes from macOS, so a very new camera may need a newer macOS.
 ```
 
 ## Notes for App Review

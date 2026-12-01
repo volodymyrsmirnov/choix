@@ -601,8 +601,8 @@ jobs:
   # cask_url keeps #{version} literally: it is Homebrew's interpolation of
   # the cask's version (single-quoted YAML, not a GitHub expression).
   # cask_depends_on is written after `depends_on `, giving
-  # `depends_on arch: :arm64, macos: :sonoma` (Apple Silicon, macOS 14 or
-  # later; a bare symbol means "this or later", and the ">= :sonoma" string
+  # `depends_on arch: :arm64, macos: :sequoia` (Apple Silicon, macOS 15 or
+  # later; a bare symbol means "this or later", and the ">= :sequoia" string
   # form is deprecated in Homebrew).
   homebrew:
     needs: [gate, release]
@@ -618,6 +618,6 @@ jobs:
       cask_url: 'https://github.com/volodymyrsmirnov/choix/releases/download/v#{version}/Choix-#{version}-arm64.dmg'
       cask_sha256: ${{ needs.release.outputs.sha256 }}
       cask_app_name: 'Choix.app'
-      cask_depends_on: 'arch: :arm64, macos: :sonoma'
+      cask_depends_on: 'arch: :arm64, macos: :sequoia'
     secrets:
       tap_token: ${{ secrets.TAP_GITHUB_TOKEN }}

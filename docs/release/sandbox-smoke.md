@@ -39,7 +39,7 @@ CHOIX_UAT_ROOT=<your photo folder> task smoke:sandbox    # steps 1–7
   Library and delete the smoke directories (`$TMPDIR/choix-smoke.*`).
 - A static check whose tool (`codesign`, `otool`, `go version -m`, `strings`) fails or prints nothing fails.
 
-What `bin/Choix.app` is: built with `-tags production`, arm64, minimum macOS 14.0, no bundled library (no
+What `bin/Choix.app` is: built with `-tags production`, arm64, minimum macOS 15.0, no bundled library (no
 `Contents/Frameworks`), signed ad hoc by `sign:dev` **without** the hardened runtime (turning it on for ad hoc builds
 is a pending follow-up; the Developer ID build has it), with exactly the four entitlements of
 `build/darwin/entitlements.plist`.
