@@ -72,6 +72,7 @@ const inputs = (over: Partial<FolderInputs> = {}): FolderInputs => ({
   quality: null,
   filter: { query: '', device: '', sort: 'time-asc' },
   chosen: null,
+  near: null,
   openMenu: null,
   toasts: { toasts: [], onUndoToast: noop, onDismissToast: noop },
   media: { thumb: () => '/t.jpg', full: () => '/f.jpg' },
@@ -121,6 +122,27 @@ describe('folderProps', () => {
     expect(selectionOf(CLUSTERS, 2)).toBe(2)
     expect(selectionOf(CLUSTERS, 9)).toBe(1)
     expect(selectionOf([], 9)).toBeNull()
+  })
+
+  test('the chosen cluster left the grid (hidden as rejected): the cursor moves to its nearest shown neighbour', () => {
+    const c = (id: number): Cluster => ({ id, device: 'Camera A', time: `t${id}`, members: [] })
+    const all = [c(1), c(2), c(4), c(5)]
+    const near = { id: 3, after: [4, 5], before: [2, 1] }
+    // Earliest first: the next one down the list.
+    expect(selectionOf(all, 3, { clusters: all, near })).toBe(4)
+    // A neighbour gone as well is skipped; past the end, the one before.
+    expect(selectionOf([c(1), c(2), c(5)], 3, { clusters: [c(1), c(2), c(5)], near })).toBe(5)
+    expect(selectionOf([c(1), c(2)], 3, { clusters: [c(1), c(2)], near })).toBe(2)
+    // Latest first: the list is reversed, so the next one down is the one before in the grid.
+    expect(selectionOf([...all].reverse(), 3, { clusters: all, near, desc: true })).toBe(2)
+    // Only shown clusters count: a neighbour the filter hides is skipped.
+    expect(selectionOf([c(1), c(5)], 3, { clusters: all, near })).toBe(5)
+    // No neighbour shown, neighbours of another cluster, or none at all: the first shown, as before.
+    expect(selectionOf([c(7)], 3, { clusters: [c(7)], near })).toBe(7)
+    expect(selectionOf(all, 3, { clusters: all, near: { ...near, id: 8 } })).toBe(1)
+    expect(selectionOf(all, 3, { clusters: all, near: null })).toBe(1)
+    // Still in the grid but filtered out: the first shown (v1), not a neighbour.
+    expect(selectionOf([c(1), c(5)], 4, { clusters: all, near: { id: 4, after: [5], before: [2, 1] } })).toBe(1)
   })
 
   test('notice: offline from the scan state wins; the store notice otherwise', () => {

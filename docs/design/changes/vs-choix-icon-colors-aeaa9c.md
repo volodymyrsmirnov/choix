@@ -16,3 +16,10 @@ The brand mark changes with it: `frontend/src/design/assets/mark.svg` becomes
 change: the error screen's title bar (40), the "Remove from Library" alert
 replica (720) and the gallery's alert replicas (806). Nothing else changes, and
 no state is added or retired.
+
+The branch also changes the app's Folder and Focus containers
+(`frontend/src/app/folder/`, `frontend/src/app/focus/FocusContainer.tsx`),
+without a visible change to any state: when the active cluster leaves the grid
+(its photos rejected in Focus while hide_rejected_photos is on), the cursor
+moves to its nearest shown neighbour instead of the first cluster, so the list
+no longer jumps to the top.

@@ -96,7 +96,7 @@ export function FocusContainer({ folderId, clusterId }: { folderId: string; clus
   }, [store, folder, clusterId])
   // Back on the Folder page, its cursor is on the cluster seen last.
   useEffect(() => {
-    folder.memory.selectedClusterId = clusterId
+    folder.select(clusterId)
   }, [folder, clusterId])
 
   const snap = useSyncExternalStore(store.subscribe, store.get)

@@ -7,7 +7,10 @@
 //   state. Filter and cursor are remembered on the folder's store (v1 kept
 //   them for the page lifetime) and restored on the way back from Focus or
 //   Settings, together with the router's scroll offset; a folder opened
-//   afresh from the Library starts at the top with no filter.
+//   afresh from the Library starts at the top with no filter. When the
+//   active cluster leaves the grid (its photos rejected in Focus while
+//   hide_rejected_photos is on), the cursor moves to its nearest shown
+//   neighbour (selectionOf), so the page stays where the user was.
 // - Opening a cluster goes to #/folder/<id>/focus/<clusterId>; the clicked
 //   thumbnail is left on the store for Focus (takeFocusEntry). While the
 //   folder is offline, Focus does not open (design ruling).
@@ -61,7 +64,7 @@ export function FolderContainer({ folderId }: { folderId: string }) {
   useEffect(() => {
     store.memory.visited = true
     store.memory.filter = filter
-    store.memory.selectedClusterId = chosen
+    store.select(chosen)
   }, [store, filter, chosen])
 
   const offline = (scanMap?.[folderId]?.state === 'offline' ? 'offline' : snap.notice) === 'offline'
@@ -77,7 +80,7 @@ export function FolderContainer({ folderId }: { folderId: string }) {
     if (offline) return
     store.setFocusEntry(id, fileId)
     // Remembered now: the page unmounts with this navigation, before its effects run again.
-    store.memory.selectedClusterId = id
+    store.select(id)
     setChosen(id)
     shell.router.navigate({ name: 'focus', folderId, clusterId: id })
   }
@@ -88,7 +91,14 @@ export function FolderContainer({ folderId }: { folderId: string }) {
     () => (clusters ? filterClusters(clusters, usableFilter(filter, snap.value?.devices ?? [])) : []),
     [clusters, filter, snap.value?.devices],
   )
-  latest.current = { openCluster, active: selectionOf(visible, chosen) }
+  const usable = usableFilter(filter, snap.value?.devices ?? [])
+  const active = clusters ? selectionOf(visible, chosen, { clusters, near: store.memory.near, desc: usable.sort === 'time-desc' }) : null
+  latest.current = { openCluster, active }
+  // The chosen cluster left the grid: the neighbour that took the cursor becomes the choice.
+  useEffect(() => {
+    if (clusters === null || active === null || chosen === null || active === chosen) return
+    if (!clusters.some((c) => c.id === chosen)) setChosen(active)
+  }, [clusters, active, chosen])
 
   useEffect(() => {
     const offs = [
@@ -141,6 +151,7 @@ export function FolderContainer({ folderId }: { folderId: string }) {
         quality,
         filter,
         chosen,
+        near: store.memory.near,
         openMenu,
         toasts,
         media,

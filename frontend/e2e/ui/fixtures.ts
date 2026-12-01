@@ -102,7 +102,7 @@ export class Server {
    * and E2E root under the run's temporary directory, starts the server on
    * UI_PORT and waits until it serves the embedded app.
    */
-  static async start(): Promise<Server> {
+  static async start(config = CONFIG_TOML): Promise<Server> {
     if (await listening()) {
       throw new Error(`port ${UI_PORT} is already in use; the UI specs need it (is another E2E run or a stray server running?)`)
     }
@@ -111,7 +111,7 @@ export class Server {
     const root = join(dir, 'root')
     mkdirSync(data)
     mkdirSync(root)
-    writeFileSync(join(data, 'config.toml'), CONFIG_TOML)
+    writeFileSync(join(data, 'config.toml'), config)
     const s = new Server(data, root)
     try {
       await s.ready()
@@ -299,9 +299,11 @@ async function openApp(page: Page): Promise<void> {
   await connected
 }
 
-export const test = base.extend<{ app: AppPage }>({
-  app: async ({ page, request }, use, testInfo) => {
-    const server = await Server.start()
+export const test = base.extend<{ app: AppPage; configToml: string }>({
+  /** The server's config.toml; a spec sets it with test.use (always keep CONFIG_TOML in it). */
+  configToml: [CONFIG_TOML, { option: true }],
+  app: async ({ page, request, configToml }, use, testInfo) => {
+    const server = await Server.start(configToml)
     const problems: string[] = []
     const expected: RegExp[] = []
     const requests: string[] = []

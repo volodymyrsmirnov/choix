@@ -7,7 +7,7 @@ import type { FolderMenu, FolderProps } from '../../design/screens/folder/props'
 import type { Cluster, FolderFilter, FolderSummary, MediaURLs, QualityStatus, ScanProgress, SettingsBody } from '../../design/types'
 import type { ToastProps } from '../shell/context'
 import type { FolderScan } from '../shell/scanStore'
-import type { FolderData, FolderSnapshot } from './folderStore'
+import type { FolderData, FolderSnapshot, Neighbours } from './folderStore'
 
 /** A scan that has begun (or is about to) before its first progress event: the indicator is indeterminate. */
 export const SCAN_STARTING: ScanProgress = { stage: 'discover', done: 0, total: 0, failed: 0, state: 'running' }
@@ -70,9 +70,31 @@ export function usableFilter(f: FolderFilter, devices: string[]): FolderFilter {
   return f.device === '' || devices.includes(f.device) ? f : { ...f, device: '' }
 }
 
-/** v1: the cursor stays on the list; when its cluster is not shown, the first shown one is active. */
-export function selectionOf(visible: Cluster[], chosen: number | null): number | null {
-  return visible.some((c) => c.id === chosen) ? chosen : (visible[0]?.id ?? null)
+/** Where the chosen cluster was, for when it has left the grid (selectionOf). */
+export interface GoneCluster {
+  /** Every cluster of the grid, unfiltered. */
+  clusters: Cluster[]
+  /** The chosen cluster's neighbours as the grid last held it (FolderMemory.near). */
+  near: Neighbours | null
+  /** The list shows the latest first (time-desc): down the list is back in the grid. */
+  desc?: boolean
+}
+
+/**
+ * v1: the cursor stays on the list; when its cluster is not shown, the first
+ * shown one is active. A cluster that left the grid altogether (its photos
+ * rejected while hide_rejected_photos is on, a re-cluster) hands the cursor
+ * to its nearest neighbour still shown, the next one down the list first, so
+ * the page stays where the user was working.
+ */
+export function selectionOf(visible: Cluster[], chosen: number | null, gone?: GoneCluster): number | null {
+  if (visible.some((c) => c.id === chosen)) return chosen
+  const first = visible[0]?.id ?? null
+  const near = gone?.near
+  if (chosen === null || !gone || !near || near.id !== chosen || gone.clusters.some((c) => c.id === chosen)) return first
+  const shown = new Set(visible.map((c) => c.id))
+  const order = gone.desc ? [...near.before, ...near.after] : [...near.after, ...near.before]
+  return order.find((id) => shown.has(id)) ?? first
 }
 
 export type FolderHandlers = Pick<
@@ -100,6 +122,8 @@ export interface FolderInputs {
   quality: QualityStatus | null | undefined
   filter: FolderFilter
   chosen: number | null
+  /** The chosen cluster's neighbours (FolderMemory.near), for when it has left the grid. */
+  near: Neighbours | null
   openMenu: FolderMenu | null
   toasts: ToastProps
   media: MediaURLs
@@ -119,7 +143,9 @@ export function folderScreenProps(i: FolderInputs): FolderProps {
     filter,
     devices,
     openMenu: i.openMenu,
-    selectedClusterId: clusters ? selectionOf(filterClusters(clusters, filter), i.chosen) : null,
+    selectedClusterId: clusters
+      ? selectionOf(filterClusters(clusters, filter), i.chosen, { clusters, near: i.near, desc: filter.sort === 'time-desc' })
+      : null,
     settings: {
       hide_rejected_photos: i.settings?.hide_rejected_photos ?? SETTINGS_DEFAULT.hide_rejected_photos,
       quality_rating: i.settings?.quality_rating ?? SETTINGS_DEFAULT.quality_rating,
