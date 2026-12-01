@@ -1,51 +1,92 @@
-# Choix
+<p align="center">
+  <img src="assets/icon/choix-mark.png" width="128" height="128" alt="">
+</p>
 
-> 📝 Blog post: [A tool to pick the best photo out of 100, choix](https://volodymyr.smirnov.im/writing/choix/)
+<h1 align="center">Choix</h1>
 
-A photo-and-video culling app for macOS on Apple Silicon. Add your shoots to the
-Library; Choix scans each folder in the background and groups its files by
-**device → time bucket → visual cluster**, so you can pick favourites fast.
-Picks are copied (never moved) into the folder's `picks/` subfolder for hand-off
-to Luminar Neo, Lightroom, or whatever editor you use.
+<p align="center">
+  Pick the best shots from a pile of near-identical photos, fast.<br>
+  A photo culling app for macOS on Apple Silicon.
+</p>
+
+<p align="center">
+  <a href="https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12">Mac App Store</a> ·
+  <a href="#install">Homebrew</a> ·
+  <a href="https://github.com/volodymyrsmirnov/choix/releases">GitHub Releases</a> ·
+  <a href="https://volodymyr.smirnov.im/writing/choix-2/">Blog post</a>
+</p>
+
+![The Library: every folder of photos, grouped by month, with how many you have picked and rejected](docs/screenshots/library.webp)
+
+## What it does
+
+You come back from a trip with two thousand photos. Most of them are
+near-duplicates: eight frames of the same sunset, a burst of the same street,
+three tries at the same group shot. Going through them one by one in an editor
+takes hours.
+
+Choix does the sorting for you. It puts the shots that belong together side by
+side, by camera, by time and by how alike they look, so you only have to choose
+the keeper from each group. Press **Space** to pick a photo and **X** to reject
+one. Your picks are copied into a `picks` folder next to the originals, ready
+for Lightroom, Luminar Neo or any other editor.
+
+- **Your originals are never changed.** Choix only reads them; picks are copies.
+- **Nothing leaves your Mac.** There is no account, no cloud and no network
+  request. The grouping and the quality rating run on your Mac.
+- **Built for the keyboard.** Arrow keys to move, Space and X to decide,
+  C to compare two shots, Z to zoom in on the details.
+- **Works with what your camera makes:** RAW (RAF, DNG), HEIC, JPEG, TIFF and
+  PNG photos, and MOV, MP4 and M4V videos.
 
 > Walk in with a 2 000-photo trip dump, walk out an hour later with a
 > `picks/` folder ready to edit.
 
-## Status
+![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)
 
-- **Choix 2.0** is a sandboxed desktop app built with [Wails v3](https://v3.wails.io).
-  It replaces the 1.x command-line tool and its localhost web UI, which were removed.
-- macOS 14 or later, Apple Silicon only. There is no Intel build and no universal binary.
-- Signed and notarized releases are on
-  [GitHub Releases](https://github.com/volodymyrsmirnov/choix/releases) and in the
-  Homebrew tap (below); 2.0.0 was the first. Developers can also build it from source (below).
-  See [`v2.md`](v2.md) for what is intentionally out of scope.
+![Focus, comparing two near-identical shots side by side: one picked, one rejected](docs/screenshots/focus-compare.webp)
 
 ## Install
 
-Each release tag `v2.x.y` makes the release workflow
-(`.github/workflows/release.yml`) sign, notarize and publish the disk image on
-GitHub Releases and update the cask
-([`docs/release/signing-checklist.md`](docs/release/signing-checklist.md)).
+Choix needs macOS 14 or later on a Mac with Apple Silicon. There is no Intel
+build. It is free.
 
-- **Homebrew cask** — the notarized disk image from GitHub Releases, through the owner's tap:
+- **Mac App Store**: [Choix: Photo Culling](https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12).
+  Updates come through the App Store.
+- **Homebrew**:
 
   ```bash
   brew install --cask volodymyrsmirnov/tap/choix
   ```
 
   `brew upgrade --cask choix` installs a newer release.
-- **Disk image** — download `Choix-<version>-arm64.dmg` from
-  [GitHub Releases](https://github.com/volodymyrsmirnov/choix/releases), open it and drag
-  Choix to Applications. It is signed with a Developer ID and notarized by Apple.
-- **Mac App Store** — planned, not available yet: the same sandboxed app, free, listed as
-  "Choix: Photo Culling". `task package:mas` builds the package.
+- **Disk image**: download `Choix-<version>-arm64.dmg` from
+  [GitHub Releases](https://github.com/volodymyrsmirnov/choix/releases), open it
+  and drag Choix to Applications. It is signed with a Developer ID and notarized
+  by Apple.
+
+The App Store app and the downloaded app are the same sandboxed app; install
+only one of them. macOS ties folder access to how the app is signed, so folders
+added in one have to be added again in the other.
 
 **Upgrading from 2.0 or 2.1.** From 2.2.0 the bundle identifier is `tech.inkhorn.choix`
 (it was `com.github.volodymyrsmirnov.choix`), and macOS gives the app a new sandbox
 container. The Library and the settings therefore start empty after the update: add your
 folders again. Each folder's clusters, thumbnails and picks are kept, because they live in the
 folder's own `.choix` and `picks` folders, so nothing is scanned again.
+
+Developers can also [build it from source](#building-from-source).
+
+## About this version
+
+- **Choix 2** is a sandboxed desktop app built with [Wails v3](https://v3.wails.io).
+  It replaces the 1.x command-line tool and its localhost web UI, which were removed.
+  The blog post [Choix 2](https://volodymyr.smirnov.im/writing/choix-2/) tells the story.
+- Each release tag `v2.x.y` makes the release workflow
+  (`.github/workflows/release.yml`) sign, notarize and publish the disk image on
+  GitHub Releases, update the Homebrew cask and build the Mac App Store package
+  ([`docs/release/signing-checklist.md`](docs/release/signing-checklist.md)).
+- See [`v2.md`](v2.md) for what is intentionally out of scope.
 
 ## First launch
 
