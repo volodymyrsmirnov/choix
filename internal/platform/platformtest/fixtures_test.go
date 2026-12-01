@@ -2,11 +2,13 @@ package platformtest_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"image/jpeg"
 	"os"
 	"testing"
 
+	"github.com/volodymyrsmirnov/choix/internal/platform"
 	"github.com/volodymyrsmirnov/choix/internal/platform/platformtest"
 )
 
@@ -233,5 +235,23 @@ func TestMakeDNG_NoPreviewsNoChain(t *testing.T) {
 	rawIFD := readIFD(t, data, binary.LittleEndian.Uint32(sub.value))
 	if !bytes.Equal(rawIFD.strip(t, data), []byte{1, 2, 3, 4}) {
 		t.Fatal("raw strip differs")
+	}
+}
+
+// MakeNativeDNG's preview is what the fake finds as its widest embedded
+// JPEG, and the file is a little-endian TIFF with the DNG magic.
+func TestMakeNativeDNG(t *testing.T) {
+	path := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 120, Height: 80, RawWidth: 30, RawHeight: 20, Orientation: 1})
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data[:4]) != "II*\x00" || len(data) < 3*30*20 {
+		t.Fatalf("header %q, %d bytes; want a TIFF holding the raw pixels", data[:4], len(data))
+	}
+	s := &platformtest.Stills{ReadPaths: true}
+	img, err := s.Thumbnail(context.Background(), platform.ImageInput{Path: path, Embedded: true}, 64, platform.FitWidth)
+	if err != nil || img.Width != 64 || img.Height != 43 {
+		t.Fatalf("Thumbnail = %dx%d, %v; want 64x43 from the 120x80 preview", img.Width, img.Height, err)
 	}
 }

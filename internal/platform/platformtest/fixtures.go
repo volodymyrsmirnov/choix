@@ -264,6 +264,148 @@ func buildDNG(o DNGOptions) ([]byte, error) {
 	return w.buf, nil
 }
 
+// NativeDNG describes a small DNG that macOS ImageIO opens, unlike MakeDNG's:
+// IFD0 is a Width×Height JPEG preview, its one SubIFD an uncompressed 8-bit
+// RGB LinearRaw image of RawWidth×RawHeight, with the colour tags a DNG
+// reader needs. A thumbnail of its embedded preview is therefore
+// Width×Height, and one of its decoded image RawWidth×RawHeight.
+type NativeDNG struct {
+	Width, Height       int
+	RawWidth, RawHeight int
+	// Orientation is IFD0's Orientation tag; 0 omits the tag.
+	Orientation int
+}
+
+// Tags and values MakeNativeDNG adds to MakeDNG's.
+const (
+	tagBitsPerSample     = 0x0102
+	tagSamplesPerPixel   = 0x0115
+	tagRowsPerStrip      = 0x0116
+	tagPlanarConfig      = 0x011C
+	tagUniqueCameraModel = 0xC614
+	tagColorMatrix1      = 0xC621
+	tagAsShotNeutral     = 0xC628
+
+	typeRational  = 5
+	typeSRational = 10
+
+	compressionNone       = 1
+	photometricLinearRaw  = 34892
+	nativeDNGMake         = "TESTCAM\x00"
+	nativeDNGModel        = "N1\x00"
+	nativeDNGUniqueCamera = "TESTCAM N1\x00"
+)
+
+// MakeNativeDNG writes the DNG o describes, named TEST0001.DNG, and returns
+// its path.
+func MakeNativeDNG(t testing.TB, o NativeDNG) string {
+	t.Helper()
+	data, err := buildNativeDNG(o)
+	if err != nil {
+		t.Fatalf("MakeNativeDNG: %v", err)
+	}
+	return writeFixture(t, "TEST0001.DNG", data)
+}
+
+func buildNativeDNG(o NativeDNG) ([]byte, error) {
+	preview, err := encodeJPEG(o.Width, o.Height)
+	if err != nil {
+		return nil, err
+	}
+	if o.RawWidth <= 0 || o.RawHeight <= 0 {
+		return nil, fmt.Errorf("raw size %dx%d", o.RawWidth, o.RawHeight)
+	}
+	if o.Orientation < 0 || o.Orientation > 8 {
+		return nil, fmt.Errorf("orientation %d out of range", o.Orientation)
+	}
+	pixels := make([]byte, 3*o.RawWidth*o.RawHeight)
+	for i := range pixels {
+		pixels[i] = byte(i % 251)
+	}
+	le := binary.LittleEndian
+	var matrix []byte // identity 3×3, as SRATIONAL
+	for i := range 9 {
+		num := uint32(0)
+		if i%4 == 0 {
+			num = 1
+		}
+		matrix = le.AppendUint32(le.AppendUint32(matrix, num), 1)
+	}
+	var neutral []byte
+	for range 3 {
+		neutral = le.AppendUint32(le.AppendUint32(neutral, 1), 1)
+	}
+
+	// Everything but the raw pixels comes first, then the two IFDs, then the
+	// pixels: ImageIO looks for a DNG's preview near the start of the file,
+	// as cameras write it, and decodes the raw image when it finds none
+	// there.
+	w := &tiffWriter{buf: []byte{'I', 'I', 42, 0, 0, 0, 0, 0}}
+	var offs [6]uint32
+	for i, data := range [][]byte{{8, 0, 8, 0, 8, 0}, []byte(nativeDNGMake), []byte(nativeDNGUniqueCamera), matrix, neutral, preview} {
+		if offs[i], _, err = w.blob(data); err != nil {
+			return nil, err
+		}
+	}
+	bps, makeOff, ucm, cm, neutralOff, previewOff := offs[0], offs[1], offs[2], offs[3], offs[4], offs[5]
+	u := func(n int) uint32 { v, _ := u32(n); return v }
+	ifdSize := func(n int) int { return 2 + 12*n + 4 }
+
+	var model [4]byte
+	copy(model[:], nativeDNGModel)
+	w.align()
+	subOff := len(w.buf)
+	ifd0 := []ifdEntry{
+		longEntry(tagNewSubFileType, 1),
+		longEntry(tagImageWidth, u(o.Width)),
+		longEntry(tagImageLength, u(o.Height)),
+		{tag: tagBitsPerSample, typ: typeShort, count: 3, value: le32(bps)},
+		shortEntry(tagCompression, compressionJPEG),
+		shortEntry(tagPhotometric, photometricYCbCr),
+		{tag: tagMake, typ: typeASCII, count: u(len(nativeDNGMake)), value: le32(makeOff)},
+		{tag: tagModel, typ: typeASCII, count: u(len(nativeDNGModel)), value: model},
+		longEntry(tagStripOffsets, previewOff),
+		shortEntry(tagSamplesPerPixel, 3),
+		longEntry(tagRowsPerStrip, u(o.Height)),
+		longEntry(tagStripByteCounts, u(len(preview))),
+		longEntry(tagSubIFDs, u(subOff)),
+		{tag: tagDNGVersion, typ: typeByte, count: 4, value: [4]byte{1, 4, 0, 0}},
+		{tag: tagUniqueCameraModel, typ: typeASCII, count: u(len(nativeDNGUniqueCamera)), value: le32(ucm)},
+		{tag: tagColorMatrix1, typ: typeSRational, count: 9, value: le32(cm)},
+		{tag: tagAsShotNeutral, typ: typeRational, count: 3, value: le32(neutralOff)},
+	}
+	if o.Orientation != 0 {
+		ifd0 = append(ifd0, shortEntry(tagOrientation, uint16(o.Orientation))) //nolint:gosec // 1–8
+	}
+	const subEntries = 11
+	rawOff := u(subOff + ifdSize(subEntries) + ifdSize(len(ifd0)))
+	sub := []ifdEntry{
+		longEntry(tagNewSubFileType, 0),
+		longEntry(tagImageWidth, u(o.RawWidth)),
+		longEntry(tagImageLength, u(o.RawHeight)),
+		{tag: tagBitsPerSample, typ: typeShort, count: 3, value: le32(bps)},
+		shortEntry(tagCompression, compressionNone),
+		shortEntry(tagPhotometric, photometricLinearRaw),
+		longEntry(tagStripOffsets, rawOff),
+		shortEntry(tagSamplesPerPixel, 3),
+		longEntry(tagRowsPerStrip, u(o.RawHeight)),
+		longEntry(tagStripByteCounts, u(len(pixels))),
+		shortEntry(tagPlanarConfig, 1),
+	}
+	if _, err := w.ifd(sub, 0); err != nil {
+		return nil, err
+	}
+	ifd0Off, err := w.ifd(ifd0, 0)
+	if err != nil {
+		return nil, err
+	}
+	le.PutUint32(w.buf[4:], ifd0Off)
+	if off, _, err := w.blob(pixels); err != nil || off != rawOff {
+		return nil, fmt.Errorf("raw pixels at %d, want %d: %v", off, rawOff, err)
+	}
+	return w.buf, nil
+}
+
 // damageJPEG keeps a JPEG's header up to the end of its SOS segment and only
 // the first 16 bytes of the scan data.
 func damageJPEG(data []byte) ([]byte, error) {

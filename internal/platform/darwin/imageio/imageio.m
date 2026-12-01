@@ -207,17 +207,22 @@ static long dictLong(CFDictionaryRef dict, CFStringRef key) {
 // or the source's own long side when the source is no wider than limit.
 // ImageIO's own rounding (it may decode at a reduced DCT scale first) can
 // still leave the bounded side a pixel over limit; boundedSize catches that.
-static long maxPixelSize(long w, long h, int o, long limit, int fitWidth) {
+//
+// With embedded, w×h is the RAW's size, not its preview's, and the result
+// is not capped at the RAW's long side: asked for the source's full size,
+// ImageIO decodes the RAW instead of using its smaller preview. ImageIO
+// never scales a thumbnail up, so a larger bound is harmless.
+static long maxPixelSize(long w, long h, int o, long limit, int fitWidth, int embedded) {
 	if (!fitWidth || w <= 0 || h <= 0) {
 		return limit;
 	}
 	long width = (o >= 5) ? h : w;
 	long longSide = MAX(w, h);
-	if (limit >= width) {
+	if (limit >= width && !embedded) {
 		return longSide;
 	}
 	long m = (long)llround((double)limit * (double)longSide / (double)width);
-	return MAX(1, MIN(m, longSide));
+	return embedded ? MAX(1, m) : MAX(1, MIN(m, longSide));
 }
 
 // boundedSize sets *outW × *outH to the size of a w×h oriented image once
@@ -309,7 +314,7 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 			NSDictionary *opts = @{
 				(__bridge NSString *)from : @YES,
 				(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
-				(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(maxPixelSize(w, h, o, limit, fit_width)),
+				(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(maxPixelSize(w, h, o, limit, fit_width, embedded)),
 			};
 			thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
 			if (thumb == NULL) {

@@ -154,7 +154,7 @@ func (e *buildEnv) wantCalls(want ...callSpec) {
 	got := e.thumbnailCalls()
 	specs := make([]callSpec, len(got))
 	for i, c := range got {
-		specs[i] = callSpec{path: c.Path != "", limit: c.Limit, fit: c.Fit}
+		specs[i] = callSpec{path: c.Path != "", embedded: c.Embedded, limit: c.Limit, fit: c.Fit}
 	}
 	if !slices.Equal(specs, want) {
 		e.t.Fatalf("Thumbnail calls = %v; want %v", specs, want)
@@ -162,14 +162,18 @@ func (e *buildEnv) wantCalls(want ...callSpec) {
 }
 
 type callSpec struct {
-	path  bool // a Path input; otherwise Data
-	limit int
-	fit   platform.Fit
+	path     bool // a Path input; otherwise Data
+	embedded bool // the input asks for the embedded preview
+	limit    int
+	fit      platform.Fit
 }
 
 func (c callSpec) String() string {
 	in, fit := "Data", "FitWidth"
-	if c.path {
+	switch {
+	case c.path && c.embedded:
+		in = "Preview"
+	case c.path:
 		in = "Path"
 	}
 	if c.fit == platform.FitLongSide {
@@ -182,6 +186,11 @@ func pathCall(limit int, fit platform.Fit) callSpec {
 	return callSpec{path: true, limit: limit, fit: fit}
 }
 func dataCall(limit int, fit platform.Fit) callSpec { return callSpec{limit: limit, fit: fit} }
+
+// rawCall is a RAW's call: its embedded preview, by path, bounded by width.
+func rawCall(limit int) callSpec {
+	return callSpec{path: true, embedded: true, limit: limit, fit: platform.FitWidth}
+}
 
 // logBuffer collects slog output for one test.
 type logBuffer struct {
@@ -277,7 +286,7 @@ func TestBuild_RAFScalesByWidth(t *testing.T) {
 	id := e.add("DSCF0001.RAF", "photo", raf)
 	e.mustBuild(id)
 
-	e.wantCalls(dataCall(256, platform.FitWidth), dataCall(1600, platform.FitWidth))
+	e.wantCalls(rawCall(256), rawCall(1600))
 	e.wantSize(id, TierThumb, 256, 512)
 	e.wantSize(id, TierPreview, 500, 1000)
 }
@@ -291,152 +300,44 @@ func TestBuild_DNGScalesByWidth(t *testing.T) {
 	id := e.add("IMG_0001.DNG", "photo", dng)
 	e.mustBuild(id)
 
-	e.wantCalls(dataCall(256, platform.FitWidth), dataCall(1600, platform.FitWidth))
+	e.wantCalls(rawCall(256), rawCall(1600))
 	e.wantSize(id, TierThumb, 256, 512)
 	e.wantSize(id, TierPreview, 500, 1000)
 }
 
-func TestBuild_RAWDecodeFallbackScalesByLongSide(t *testing.T) {
-	logs := captureLog(t)
-	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: []byte("raw sensor data")}))
-	id := e.add("IMG_0001.DNG", "photo", dng)
-	e.stills.Props = map[string]map[string]any{e.abs("IMG_0001.DNG"): {"PixelWidth": 500, "PixelHeight": 1000}}
-	e.mustBuild(id)
+// The new RAW formats take the same path as RAF and DNG: ImageIO's embedded
+// preview, by width, whatever the extension's case.
+func TestBuild_NewRAWFormatsUseTheEmbeddedPreview(t *testing.T) {
+	for _, name := range []string{"IMG_0001.CR2", "IMG_0001.cr3", "DSC_0001.NEF", "DSCN0001.NRW", "DSC00001.ARW", "P0000001.ORF", "P1000001.Rw2", "IMGP0001.PEF"} {
+		t.Run(name, func(t *testing.T) {
+			e := newBuildEnv(t)
+			// The fake reads the widest JPEG embedded in the file; a RAF
+			// container is as good a carrier as any.
+			id := e.add(name, "photo", fixture(t, platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 1920, 1280))))
+			e.mustBuild(id)
 
-	e.wantCalls(pathCall(256, platform.FitLongSide), pathCall(1600, platform.FitLongSide))
-	e.wantSize(id, TierThumb, 128, 256)
-	e.wantSize(id, TierPreview, 500, 1000)
-	if !strings.Contains(logs.String(), "raw decode fallback") {
-		t.Fatalf("log = %q; want a raw decode fallback warning", logs.String())
+			e.wantCalls(rawCall(256), rawCall(1600))
+			e.wantSize(id, TierThumb, 256, 171)
+			e.wantSize(id, TierPreview, 1600, 1067)
+		})
 	}
 }
 
-func TestBuild_RAFUsesEmbeddedJPEG(t *testing.T) {
+// A RAW's orientation is the file's own: ImageIO applies it to the preview,
+// and the rotated preview is bounded by width.
+func TestBuild_RAWOrientationIsApplied(t *testing.T) {
 	e := newBuildEnv(t)
-	embedded := platformtest.MakeJPEG(t, 320, 240)
-	id := e.add("DSCF0001.RAF", "photo", fixture(t, platformtest.MakeRAF(t, embedded)))
+	id := e.add("IMG_0001.CR3", "photo", fixture(t, platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 400, 300))))
+	e.stills.Props = map[string]map[string]any{e.abs("IMG_0001.CR3"): {"Orientation": 6}}
 	e.mustBuild(id)
 
-	e.wantStatus(id, "thumbed")
-	calls := e.thumbnailCalls()
-	if len(calls) != 2 {
-		t.Fatalf("Thumbnail calls = %d; want 2", len(calls))
-	}
-	for _, c := range calls {
-		if c.Path != "" || !bytes.Equal(c.Data, embedded) {
-			t.Fatalf("Thumbnail call with Path %q and %d bytes of Data; want the embedded JPEG as Data, never Path", c.Path, len(c.Data))
-		}
-	}
-}
-
-func TestBuild_DNGPassesIFD0Orientation(t *testing.T) {
-	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{
-		Orientation: 6,
-		RawStrip:    []byte("raw"),
-		Previews:    []platformtest.DNGPreview{{JPEG: platformtest.MakeJPEG(t, 400, 300), Width: 400, Height: 300}},
-	}))
-	id := e.add("IMG_0001.DNG", "photo", dng)
-	e.mustBuild(id)
-
-	calls := e.thumbnailCalls()
-	if len(calls) != 2 {
-		t.Fatalf("Thumbnail calls = %d; want 2", len(calls))
-	}
-	for _, c := range calls {
-		if c.Orientation != 6 {
-			t.Fatalf("Thumbnail orientation = %d; want 6 (IFD0)", c.Orientation)
+	for _, c := range e.thumbnailCalls() {
+		if c.Orientation != 0 {
+			t.Fatalf("Thumbnail orientation override = %d; want 0 (the file's own tag)", c.Orientation)
 		}
 	}
 	// 400x300 rotated by orientation 6 is 300x400; 256 wide.
 	e.wantSize(id, TierThumb, 256, 341)
-}
-
-func TestBuild_DNGWithoutPreviewFallsBackToDecode(t *testing.T) {
-	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: []byte("raw")}))
-	id := e.add("IMG_0001.DNG", "photo", dng)
-	e.stills.Props = map[string]map[string]any{e.abs("IMG_0001.DNG"): {"PixelWidth": 600, "PixelHeight": 400}}
-	e.mustBuild(id)
-
-	e.wantStatus(id, "thumbed")
-	for _, c := range e.thumbnailCalls() {
-		if c.Path != e.abs("IMG_0001.DNG") {
-			t.Fatalf("Thumbnail call with Path %q; want the DNG decoded by path", c.Path)
-		}
-	}
-}
-
-func TestBuild_PreviewThumbnailFailureFallsBackToPath(t *testing.T) {
-	logs := captureLog(t)
-	e := newBuildEnv(t)
-	id := e.add("DSCF0001.RAF", "photo", fixture(t, platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 500, 1000))))
-	e.stills.Fail = map[string]error{"": errors.New("cannot decode the preview")} // every Data input
-	e.stills.Props = map[string]map[string]any{e.abs("DSCF0001.RAF"): {"PixelWidth": 500, "PixelHeight": 1000}}
-	e.mustBuild(id)
-
-	e.wantStatus(id, "thumbed")
-	e.wantCalls(
-		dataCall(256, platform.FitWidth), pathCall(256, platform.FitLongSide),
-		dataCall(1600, platform.FitWidth), pathCall(1600, platform.FitLongSide),
-	)
-	e.wantSize(id, TierThumb, 128, 256)
-	if !strings.Contains(logs.String(), "raw decode fallback") {
-		t.Fatalf("log = %q; want a raw decode fallback warning", logs.String())
-	}
-}
-
-func TestBuild_DNGDamagedWidestPreviewUsesNextPreview(t *testing.T) {
-	logs := captureLog(t)
-	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: []byte("raw"),
-		Previews: []platformtest.DNGPreview{
-			{JPEG: platformtest.MakeJPEG(t, 1600, 1066), Width: 1600, Height: 1066, DamageBody: true},
-			{JPEG: platformtest.MakeJPEG(t, 256, 170), Width: 256, Height: 170},
-		},
-	}))
-	id := e.add("IMG_0001.DNG", "photo", dng)
-	e.mustBuild(id)
-
-	e.wantStatus(id, "thumbed")
-	// Each tier tries the damaged 1600-wide preview, then the 256-wide one.
-	e.wantCalls(
-		dataCall(256, platform.FitWidth), dataCall(256, platform.FitWidth),
-		dataCall(1600, platform.FitWidth), dataCall(1600, platform.FitWidth),
-	)
-	e.wantSize(id, TierThumb, 256, 170)
-	e.wantSize(id, TierPreview, 256, 170)
-	if strings.Contains(logs.String(), "raw decode fallback") {
-		t.Fatalf("log = %q; want no raw decode fallback", logs.String())
-	}
-}
-
-func TestBuild_DNGAllPreviewsDamagedFallsBackToDecode(t *testing.T) {
-	logs := captureLog(t)
-	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: []byte("raw"),
-		Previews: []platformtest.DNGPreview{
-			{JPEG: platformtest.MakeJPEG(t, 1600, 1066), Width: 1600, Height: 1066, DamageBody: true},
-			{JPEG: platformtest.MakeJPEG(t, 256, 170), Width: 256, Height: 170, DamageBody: true},
-		},
-	}))
-	id := e.add("IMG_0001.DNG", "photo", dng)
-	e.stills.Props = map[string]map[string]any{e.abs("IMG_0001.DNG"): {"PixelWidth": 500, "PixelHeight": 1000}}
-	e.mustBuild(id)
-
-	e.wantStatus(id, "thumbed")
-	// Path only after every preview was tried, for each tier.
-	e.wantCalls(
-		dataCall(256, platform.FitWidth), dataCall(256, platform.FitWidth), pathCall(256, platform.FitLongSide),
-		dataCall(1600, platform.FitWidth), dataCall(1600, platform.FitWidth), pathCall(1600, platform.FitLongSide),
-	)
-	e.wantSize(id, TierThumb, 128, 256)
-	if !strings.Contains(logs.String(), "raw decode fallback") {
-		t.Fatalf("log = %q; want a raw decode fallback warning", logs.String())
-	}
 }
 
 func TestBuild_ZeroByteJPEGIsFailed(t *testing.T) {
@@ -459,8 +360,8 @@ func TestBuild_TruncatedRAFIsFailed(t *testing.T) {
 		t.Fatal("Build of a truncated RAF: want an error")
 	}
 	e.wantFailed(id, "")
-	// No candidate lies inside the file, so the decode path was tried.
-	e.wantCalls(pathCall(256, platform.FitLongSide))
+	// One request for its preview; nothing in Go retries it.
+	e.wantCalls(rawCall(256))
 }
 
 func TestBuild_MissingSourceIsFailed(t *testing.T) {

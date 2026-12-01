@@ -415,3 +415,21 @@ func TestThumbnail_EmbeddedUsesThePreview(t *testing.T) {
 	// Below the preview's own size the preview is scaled down.
 	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: path, Embedded: true}, 150, platform.FitWidth), 150, 100)
 }
+
+// On a DNG ImageIO opens, Embedded returns the camera's preview (here
+// 320×240) instead of decoding the 480×360 raw image, with the file's
+// orientation applied; without it the raw image is decoded.
+func TestThumbnail_EmbeddedDNGPreview(t *testing.T) {
+	dng := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 240, RawWidth: 480, RawHeight: 360})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 1600, platform.FitWidth), 320, 240)
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 256, platform.FitWidth), 256, 192)
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng}, 1600, platform.FitWidth), 480, 360)
+
+	rotated := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 240, RawWidth: 480, RawHeight: 360, Orientation: 6})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: rotated, Embedded: true}, 1600, platform.FitWidth), 240, 320)
+
+	props := mustProperties(t, platform.ImageInput{Path: dng})
+	if tiff, _ := props["{TIFF}"].(map[string]any); tiff["Make"] != "TESTCAM" || tiff["Model"] != "N1" {
+		t.Fatalf("{TIFF} = %v; want Make TESTCAM, Model N1", props["{TIFF}"])
+	}
+}

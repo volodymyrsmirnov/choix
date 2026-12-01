@@ -35,19 +35,57 @@ func TestPhoto_Full4096FollowsSourceKind(t *testing.T) {
 
 	t.Run("RAF by width on the embedded JPEG", func(t *testing.T) {
 		raf := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 600, 400))
-		s := &platformtest.Stills{}
+		s := &platformtest.Stills{ReadPaths: true}
 		img, err := Photo(ctx, s, raf, WidthFullJPEG)
 		if err != nil {
 			t.Fatalf("Photo: %v", err)
 		}
 		calls := s.Calls()
-		if len(calls) != 1 || calls[0].Path != "" || calls[0].Data == nil || calls[0].Limit != 4096 || calls[0].Fit != platform.FitWidth {
-			t.Fatalf("got %d calls; want one Data call (4096, FitWidth)", len(calls))
+		if len(calls) != 1 || calls[0].Path != raf || !calls[0].Embedded || calls[0].Limit != 4096 || calls[0].Fit != platform.FitWidth {
+			t.Fatalf("calls = %+v; want one embedded Path call (4096, FitWidth)", calls)
 		}
 		if img.Width != 600 || img.Height != 400 {
 			t.Fatalf("image = %dx%d; want 600x400 (never upscaled)", img.Width, img.Height)
 		}
 	})
+}
+
+// Every camera RAW, whatever its extension's case, is made from its embedded
+// preview by path and bounded by width; one call, no fallback in Go.
+func TestPhoto_RAWUsesTheEmbeddedPreviewByWidth(t *testing.T) {
+	for _, name := range []string{"A.RAF", "A.dng", "A.CR2", "A.Cr3", "A.NEF", "A.nrw", "A.ARW", "A.ORF", "A.RW2", "A.PEF"} {
+		t.Run(name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), name)
+			s := &platformtest.Stills{Props: map[string]map[string]any{p: {"PixelWidth": 6000, "PixelHeight": 4000, "Orientation": 6}}}
+			img, err := Photo(context.Background(), s, p, WidthPreview)
+			if err != nil {
+				t.Fatalf("Photo: %v", err)
+			}
+			calls := s.Calls()
+			if len(calls) != 1 || calls[0].Path != p || !calls[0].Embedded || calls[0].Fit != platform.FitWidth || calls[0].Limit != WidthPreview {
+				t.Fatalf("calls = %+v; want one embedded Path call (%d, FitWidth)", calls, WidthPreview)
+			}
+			// Orientation 6 turns the 6000x4000 preview to portrait.
+			if img.Width != WidthPreview || img.Height != 2400 {
+				t.Fatalf("image = %dx%d; want %dx2400", img.Width, img.Height, WidthPreview)
+			}
+		})
+	}
+}
+
+// Other stills are decoded in full: their embedded preview is a small EXIF
+// thumbnail.
+func TestPhoto_OtherStillsAreDecodedByLongSide(t *testing.T) {
+	for _, name := range []string{"a.jpg", "a.JPEG", "a.heic", "a.tif", "a.png"} {
+		p := filepath.Join(t.TempDir(), name)
+		s := &platformtest.Stills{Props: map[string]map[string]any{p: {"PixelWidth": 400, "PixelHeight": 800}}}
+		if _, err := Photo(context.Background(), s, p, WidthThumb); err != nil {
+			t.Fatalf("%s: Photo: %v", name, err)
+		}
+		if c := s.Calls(); len(c) != 1 || c[0].Embedded || c[0].Fit != platform.FitLongSide {
+			t.Fatalf("%s: calls = %+v; want one full decode (FitLongSide)", name, c)
+		}
+	}
 }
 
 func TestPhoto_NilStillsIsError(t *testing.T) {
