@@ -251,29 +251,6 @@ func TestWriteReport_InsideCorpusRefused(t *testing.T) {
 	}
 }
 
-func TestExpectedRawWidth(t *testing.T) {
-	cases := []struct {
-		name                      string
-		w, h, orient, limit, want int
-	}{
-		{"wide preview, landscape", 1920, 1280, 1, 1600, 1600},
-		{"wide preview, thumb tier", 1920, 1280, 1, 256, 256},
-		{"undersized preview is not upscaled", 1440, 960, 1, 1600, 1440},
-		{"portrait by orientation 6 uses the height", 1920, 1280, 6, 1600, 1280},
-		{"portrait by orientation 8 under the thumb limit", 1920, 1280, 8, 256, 256},
-		{"orientation 3 keeps the width", 1920, 1280, 3, 1600, 1600},
-		{"unknown orientation is 1", 1500, 1000, 0, 1600, 1500},
-		{"orientation 5 swaps", 1000, 1700, 5, 1600, 1600},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := expectedRawWidth(c.w, c.h, c.orient, c.limit); got != c.want {
-				t.Fatalf("expectedRawWidth(%d, %d, %d, %d) = %d; want %d", c.w, c.h, c.orient, c.limit, got, c.want)
-			}
-		})
-	}
-}
-
 func TestSplitCameras(t *testing.T) {
 	cases := []struct {
 		name              string

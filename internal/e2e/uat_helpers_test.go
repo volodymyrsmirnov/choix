@@ -298,20 +298,6 @@ func writeReport(tmpBase, corpusRoot string, data []byte) (string, error) {
 	return filepath.Join(dir, reportName), nil
 }
 
-// --- the RAW sizing rule -------------------------------------------------------
-
-// expectedRawWidth is the width of a RAW still's cached tier made from its
-// embedded JPEG of w×h stored pixels shown with EXIF orientation (1–8;
-// anything else is 1): the displayed width — the stored height when the
-// orientation swaps the sides (5–8) — bounded by limit and never upscaled.
-func expectedRawWidth(w, h, orientation, limit int) int {
-	shown := w
-	if orientation >= 5 && orientation <= 8 {
-		shown = h
-	}
-	return min(limit, shown)
-}
-
 // --- device keys -----------------------------------------------------------------
 
 // cameraModel returns the "<Make> <Model>" part of a device key, lower-case

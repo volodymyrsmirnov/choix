@@ -3,7 +3,6 @@ package meta
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -11,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/volodymyrsmirnov/choix/internal/platform"
-	"github.com/volodymyrsmirnov/choix/internal/rawpreview"
 )
 
 // Reader produces a file's metadata record: a JSON array holding one object
@@ -37,13 +35,7 @@ var videoExts = map[string]bool{".mov": true, ".mp4": true, ".m4v": true}
 // Read returns the native record of the file at absPath:
 //
 //   - a video (.mov, .mp4, .m4v): Video.Properties and the movie header;
-//   - a RAF: the properties of its embedded JPEG, which carries the full
-//     EXIF and the pixel size v1 reported; the RAF itself when it has none;
-//   - a DNG: the container's properties (its IFD0 and Exif IFD hold make,
-//     model, serial, dates and GPS), with the width and height of the
-//     embedded preview that decodes — the one the thumbnail stage uses —
-//     when there is one;
-//   - any other still: its properties.
+//   - any still, camera RAWs included: the file's own properties.
 func (n *NativeReader) Read(ctx context.Context, absPath string) ([]byte, error) {
 	st, err := os.Stat(absPath)
 	if err != nil {
@@ -87,47 +79,13 @@ func (n *NativeReader) readVideo(ctx context.Context, absPath string, fi FileInf
 	return FromAVAsset(props, mh, fi), nil
 }
 
+// readStill reads a still's properties from the file itself. A camera RAW
+// included: ImageIO reads make, model, serial, dates and GPS from the RAW
+// container, and its size is the RAW's image size (spec 2026-12-01 §4).
 func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInfo) (map[string]any, error) {
-	switch rawpreview.Kind(absPath) {
-	case "raf":
-		in := platform.ImageInput{Path: absPath}
-		p, err := rawpreview.Embedded(absPath, nil)
-		switch {
-		case err == nil:
-			in = platform.ImageInput{Data: p.JPEG}
-		case !errors.Is(err, rawpreview.ErrNoPreview):
-			return nil, fmt.Errorf("embedded JPEG: %w", err)
-		}
-		props, err := n.Stills.Properties(ctx, in)
-		if err != nil {
-			return nil, fmt.Errorf("image properties: %w", err)
-		}
-		return FromImageIO(props, fi), nil
-
-	case "dng":
-		props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
-		if err != nil {
-			return nil, fmt.Errorf("image properties: %w", err)
-		}
-		rec := FromImageIO(props, fi)
-		// Spec §7 (C34): the reported size is the embedded JPEG's.
-		p, err := rawpreview.Embedded(absPath, rawpreview.Usable(ctx, n.Stills))
-		switch {
-		case err == nil:
-			rec["EXIF:ExifImageWidth"] = p.Width
-			rec["EXIF:ExifImageHeight"] = p.Height
-		case errors.Is(err, rawpreview.ErrNoPreview):
-			// No usable preview: the container's size stays.
-		default:
-			return nil, fmt.Errorf("embedded JPEG: %w", err)
-		}
-		return rec, nil
-
-	default:
-		props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
-		if err != nil {
-			return nil, fmt.Errorf("image properties: %w", err)
-		}
-		return FromImageIO(props, fi), nil
+	props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
+	if err != nil {
+		return nil, fmt.Errorf("image properties: %w", err)
 	}
+	return FromImageIO(props, fi), nil
 }

@@ -105,150 +105,38 @@ func (d tiffIFD) strip(t *testing.T, data []byte) []byte {
 	return data[off : off+n]
 }
 
-func TestMakeDNG_Layout(t *testing.T) {
-	raw := []byte("synthetic raw sensor data, not a real image")
-	small := platformtest.MakeJPEG(t, 32, 24)
-	large := platformtest.MakeJPEG(t, 64, 48)
-	chained := platformtest.MakeJPEG(t, 16, 12)
-	damaged := platformtest.MakeJPEG(t, 48, 36)
-	path := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		Orientation: 6,
-		Previews: []platformtest.DNGPreview{
-			{JPEG: small, Width: 32, Height: 24},
-			{JPEG: large, Width: 64, Height: 48},
-			{JPEG: chained, Width: 16, Height: 12, Chained: true},
-			{JPEG: damaged, Width: 48, Height: 36, DamageBody: true},
-		},
-		RawStrip: raw,
-	})
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read DNG: %v", err)
-	}
-	if !bytes.HasPrefix(data, []byte("II*\x00")) {
-		t.Fatalf("header = %q; want II*\\x00", data[:4])
-	}
-	le := binary.LittleEndian
-	ifd0 := readIFD(t, data, le.Uint32(data[4:]))
-
-	if got := ifd0.uint(t, 0x0112); got != 6 {
-		t.Fatalf("Orientation = %d; want 6", got)
-	}
-	if got := ifd0.uint(t, 0x00FE); got != 1 {
-		t.Fatalf("IFD0 NewSubFileType = %d; want 1", got)
-	}
-	if e, ok := ifd0.entries[0xC612]; !ok || e.count != 4 || !bytes.Equal(e.value, []byte{1, 4, 0, 0}) {
-		t.Fatalf("DNGVersion entry = %+v, present %v", e, ok)
-	}
-	if e := ifd0.entries[0x010F]; e.count != 8 || string(data[le.Uint32(e.value):le.Uint32(e.value)+7]) != "TESTCAM" {
-		t.Fatalf("Make entry = %+v", e)
-	}
-	if e := ifd0.entries[0x0110]; e.count != 3 || string(e.value[:2]) != "D1" {
-		t.Fatalf("Model entry = %+v", e)
-	}
-
-	sub, ok := ifd0.entries[0x014A]
-	if !ok {
-		t.Fatal("SubIFDs missing")
-	}
-	if sub.count != 4 { // raw + three SubIFD previews
-		t.Fatalf("SubIFDs count = %d; want 4", sub.count)
-	}
-	arr := le.Uint32(sub.value)
-	var subs []tiffIFD
-	for i := range sub.count {
-		subs = append(subs, readIFD(t, data, le.Uint32(data[arr+4*i:])))
-	}
-
-	rawIFD := subs[0]
-	if rawIFD.uint(t, 0x00FE) != 0 || rawIFD.uint(t, 0x0103) != 7 || rawIFD.uint(t, 0x0106) != 32803 {
-		t.Fatal("raw SubIFD: wrong NewSubFileType, Compression or PhotometricInterpretation")
-	}
-	if !bytes.Equal(rawIFD.strip(t, data), raw) {
-		t.Fatal("raw strip differs from RawStrip")
-	}
-
-	checkPreview := func(name string, d tiffIFD, w, h uint32) []byte {
-		t.Helper()
-		if d.uint(t, 0x00FE) != 1 || d.uint(t, 0x0103) != 7 || d.uint(t, 0x0106) != 6 {
-			t.Fatalf("%s: wrong NewSubFileType, Compression or PhotometricInterpretation", name)
-		}
-		if d.uint(t, 0x0100) != w || d.uint(t, 0x0101) != h {
-			t.Fatalf("%s: size = %dx%d; want %dx%d", name, d.uint(t, 0x0100), d.uint(t, 0x0101), w, h)
-		}
-		return d.strip(t, data)
-	}
-	if got := checkPreview("small", subs[1], 32, 24); !bytes.Equal(got, small) {
-		t.Fatal("small preview differs")
-	}
-	if got := checkPreview("large", subs[2], 64, 48); !bytes.Equal(got, large) {
-		t.Fatal("large preview differs")
-	}
-
-	// The damaged preview keeps its header and is cut 16 bytes into the scan.
-	got := checkPreview("damaged", subs[3], 48, 36)
-	sos := bytes.Index(damaged, []byte{0xFF, 0xDA})
-	if sos < 0 {
-		t.Fatal("no SOS marker in the source JPEG")
-	}
-	headerEnd := sos + 2 + int(binary.BigEndian.Uint16(damaged[sos+2:]))
-	if len(got) != headerEnd+16 || !bytes.Equal(got, damaged[:headerEnd+16]) {
-		t.Fatalf("damaged preview = %d bytes; want the first %d bytes of the source", len(got), headerEnd+16)
-	}
-	if _, err := jpeg.Decode(bytes.NewReader(got)); err == nil {
-		t.Fatal("damaged preview decodes; want an error")
-	}
-	if _, err := jpeg.DecodeConfig(bytes.NewReader(got)); err != nil {
-		t.Fatalf("damaged preview header: %v", err)
-	}
-
-	// The chained preview is reachable only through IFD0's next-IFD offset.
-	if ifd0.next == 0 {
-		t.Fatal("IFD0 next-IFD offset = 0; want the chained preview")
-	}
-	next := readIFD(t, data, ifd0.next)
-	if got := checkPreview("chained", next, 16, 12); !bytes.Equal(got, chained) {
-		t.Fatal("chained preview differs")
-	}
-	if next.next != 0 {
-		t.Fatalf("chained preview next-IFD offset = %d; want 0", next.next)
-	}
-}
-
-func TestMakeDNG_NoPreviewsNoChain(t *testing.T) {
-	path := platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: []byte{1, 2, 3, 4}})
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read DNG: %v", err)
-	}
-	ifd0 := readIFD(t, data, binary.LittleEndian.Uint32(data[4:]))
-	if _, ok := ifd0.entries[0x0112]; ok {
-		t.Fatal("Orientation 0: want no Orientation tag")
-	}
-	if ifd0.next != 0 {
-		t.Fatalf("next-IFD offset = %d; want 0", ifd0.next)
-	}
-	sub := ifd0.entries[0x014A]
-	if sub.count != 1 {
-		t.Fatalf("SubIFDs count = %d; want 1", sub.count)
-	}
-	rawIFD := readIFD(t, data, binary.LittleEndian.Uint32(sub.value))
-	if !bytes.Equal(rawIFD.strip(t, data), []byte{1, 2, 3, 4}) {
-		t.Fatal("raw strip differs")
-	}
-}
-
-// MakeNativeDNG's preview is what the fake finds as its widest embedded
-// JPEG, and the file is a little-endian TIFF with the DNG magic.
+// MakeNativeDNG writes IFD0 as the JPEG preview (NewSubFileType 1, DNG
+// version, orientation) and one SubIFD as the uncompressed raw image, ahead
+// of the raw pixels; the fake finds the preview as the widest embedded JPEG.
 func TestMakeNativeDNG(t *testing.T) {
-	path := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 120, Height: 80, RawWidth: 30, RawHeight: 20, Orientation: 1})
+	path := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 120, Height: 80, RawWidth: 30, RawHeight: 20, Orientation: 6})
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data[:4]) != "II*\x00" || len(data) < 3*30*20 {
-		t.Fatalf("header %q, %d bytes; want a TIFF holding the raw pixels", data[:4], len(data))
+	if string(data[:4]) != "II*\x00" {
+		t.Fatalf("header %q; want a little-endian TIFF", data[:4])
 	}
+	ifd0Off := binary.LittleEndian.Uint32(data[4:])
+	ifd0 := readIFD(t, data, ifd0Off)
+	if ifd0.uint(t, 0x00FE) != 1 || ifd0.uint(t, 0x0112) != 6 || ifd0.uint(t, 0x0100) != 120 || ifd0.uint(t, 0x0101) != 80 {
+		t.Fatal("IFD0 is not a 120x80 preview with orientation 6")
+	}
+	if v := ifd0.entries[0xC612]; v.count != 4 || !bytes.Equal(v.value, []byte{1, 4, 0, 0}) {
+		t.Fatalf("DNGVersion = %+v; want 1.4.0.0", v)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(ifd0.strip(t, data)))
+	if err != nil || cfg.Width != 120 || cfg.Height != 80 {
+		t.Fatalf("preview = %dx%d, %v; want a 120x80 JPEG", cfg.Width, cfg.Height, err)
+	}
+	raw := readIFD(t, data, ifd0.uint(t, 0x014A))
+	if raw.uint(t, 0x00FE) != 0 || raw.uint(t, 0x0100) != 30 || raw.uint(t, 0x0101) != 20 || raw.uint(t, 0x0103) != 1 {
+		t.Fatal("SubIFD is not the uncompressed 30x20 raw image")
+	}
+	if pixels := raw.strip(t, data); len(pixels) != 3*30*20 || raw.uint(t, 0x0111) < ifd0Off {
+		t.Fatalf("raw strip of %d bytes at %d; want 1800 bytes after IFD0 (%d)", len(pixels), raw.uint(t, 0x0111), ifd0Off)
+	}
+
 	s := &platformtest.Stills{ReadPaths: true}
 	img, err := s.Thumbnail(context.Background(), platform.ImageInput{Path: path, Embedded: true}, 64, platform.FitWidth)
 	if err != nil || img.Width != 64 || img.Height != 43 {

@@ -694,14 +694,13 @@ func TestVisionFake_FailAndGate(t *testing.T) {
 // file with none fails like an undecodable RAW. The call records Embedded.
 func TestFakeStills_EmbeddedSizesFromTheEmbeddedJPEG(t *testing.T) {
 	raf := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 600, 400))
-	dng := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: make([]byte, 64),
-		Previews: []platformtest.DNGPreview{
-			{JPEG: platformtest.MakeJPEG(t, 160, 120)},
-			{JPEG: platformtest.MakeJPEG(t, 800, 1200)},
-		},
-	})
-	bare := platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: make([]byte, 64)})
+	dir := t.TempDir()
+	dng := filepath.Join(dir, "two.dng")
+	two := append(append([]byte("raw"), platformtest.MakeJPEG(t, 160, 120)...), platformtest.MakeJPEG(t, 800, 1200)...)
+	bare := filepath.Join(dir, "bare.dng")
+	if os.WriteFile(dng, two, 0o600) != nil || os.WriteFile(bare, make([]byte, 64), 0o600) != nil {
+		t.Fatal("write fixtures")
+	}
 	s := &platformtest.Stills{ReadPaths: true}
 	ctx := context.Background()
 

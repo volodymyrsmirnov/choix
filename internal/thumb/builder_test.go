@@ -7,12 +7,10 @@ import (
 	"fmt"
 	"image/jpeg"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -192,34 +190,6 @@ func rawCall(limit int) callSpec {
 	return callSpec{path: true, embedded: true, limit: limit, fit: platform.FitWidth}
 }
 
-// logBuffer collects slog output for one test.
-type logBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (l *logBuffer) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.Write(p)
-}
-
-func (l *logBuffer) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.String()
-}
-
-// captureLog sends the default logger to a buffer until the test ends.
-func captureLog(t *testing.T) *logBuffer {
-	t.Helper()
-	prev := slog.Default()
-	lb := &logBuffer{}
-	slog.SetDefault(slog.New(slog.NewTextHandler(lb, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-	return lb
-}
-
 func (e *buildEnv) build(id int64) error {
 	e.t.Helper()
 	return e.b.Build(context.Background(), id)
@@ -293,10 +263,7 @@ func TestBuild_RAFScalesByWidth(t *testing.T) {
 
 func TestBuild_DNGScalesByWidth(t *testing.T) {
 	e := newBuildEnv(t)
-	dng := fixture(t, platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: []byte("raw sensor data"),
-		Previews: []platformtest.DNGPreview{{JPEG: platformtest.MakeJPEG(t, 500, 1000), Width: 500, Height: 1000}},
-	}))
+	dng := fixture(t, platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 500, Height: 1000, RawWidth: 50, RawHeight: 100}))
 	id := e.add("IMG_0001.DNG", "photo", dng)
 	e.mustBuild(id)
 

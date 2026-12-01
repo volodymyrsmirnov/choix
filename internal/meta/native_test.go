@@ -54,123 +54,69 @@ func fujiDeviceKey(t *testing.T) string {
 	return str(t, tiff, "Make") + " " + str(t, tiff, "Model") + "#TESTSERIAL01"
 }
 
-func TestNativeReader_RAFUsesEmbeddedJPEG(t *testing.T) {
-	embedded := platformtest.MakeJPEG(t, 160, 107)
-	path := platformtest.MakeRAF(t, embedded)
-	stills := &platformtest.Stills{
-		Props: map[string]map[string]any{"": loadDict(t, "imageio", "fuji_raf_jpeg.json")},
-		Fail:  map[string]error{path: errors.New("the RAF container must not be read")},
+// rawFile writes a file named name whose bytes the fake never reads: the
+// fake answers Properties by path.
+func rawFile(t *testing.T, name string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte("raw"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	r := &NativeReader{Stills: stills, Video: &platformtest.Video{}}
-
-	m, rec := readParse(t, r, path)
-	calls := propertiesCalls(stills)
-	if len(calls) != 1 || calls[0].Path != "" || !bytes.Equal(calls[0].Data, embedded) {
-		t.Fatalf("Properties calls = %d (first Path %q); want one, with Data equal to the embedded JPEG", len(calls), firstPath(calls))
-	}
-	if got, want := DeviceKey(m), fujiDeviceKey(t); got != want {
-		t.Errorf("DeviceKey = %q, want %q", got, want)
-	}
-	if rec["SourceFile"] != filepath.Base(path) || rec["File:FileModifyDate"] == nil {
-		t.Errorf("SourceFile = %v, File:FileModifyDate = %v", rec["SourceFile"], rec["File:FileModifyDate"])
-	}
-
-	t.Run("no preview reads the container", func(t *testing.T) {
-		path := platformtest.MakeRAF(t, []byte("not a jpeg at all"))
-		stills := &platformtest.Stills{Props: map[string]map[string]any{path: {"PixelWidth": 7728, "PixelHeight": 5152}}}
-		m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
-		calls := propertiesCalls(stills)
-		if len(calls) != 1 || calls[0].Path != path || calls[0].Data != nil {
-			t.Fatalf("Properties calls = %+v; want one, of the RAF's path", calls)
-		}
-		if m.Width != 7728 {
-			t.Errorf("Width = %d, want the container's 7728", m.Width)
-		}
-	})
+	return path
 }
 
-func firstPath(calls []platformtest.StillsCall) string {
-	if len(calls) == 0 {
-		return ""
-	}
-	return calls[0].Path
-}
-
-func TestNativeReader_DNGUsesContainer(t *testing.T) {
-	path := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		Orientation: 1,
-		RawStrip:    make([]byte, 64),
-		Previews:    []platformtest.DNGPreview{{JPEG: platformtest.MakeJPEG(t, 160, 107), Width: 160, Height: 107}},
-	})
-	stills := &platformtest.Stills{Props: map[string]map[string]any{path: loadDict(t, "imageio", "dng_container.json")}}
-	m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
-
-	calls := propertiesCalls(stills)
-	if len(calls) != 1 || calls[0].Path != path || calls[0].Data != nil {
-		t.Fatalf("Properties calls = %+v; want one, of the DNG's path, never Data", calls)
-	}
-	if key := DeviceKey(m); !strings.HasSuffix(key, "#TESTSERIAL01") {
-		t.Errorf("DeviceKey = %q, want the container's serial", key)
-	}
-	if c, ok := Captured(m); !ok || c != fixedTime.Unix() {
-		t.Errorf("Captured = %d, %v; want the container's DateTimeOriginal", c, ok)
-	}
-}
-
-func dngProps6000x4000() map[string]any {
-	return map[string]any{
-		"PixelWidth": 6000, "PixelHeight": 4000,
-		"{Exif}": map[string]any{"PixelXDimension": 6000, "PixelYDimension": 4000},
-		"{TIFF}": map[string]any{"Make": "TESTCAM", "Model": "D1"},
-	}
-}
-
-func TestNativeReader_DNGDimensionsFromPreview(t *testing.T) {
-	withPreview := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: make([]byte, 64),
-		Previews: []platformtest.DNGPreview{{JPEG: platformtest.MakeJPEG(t, 1600, 1067), Width: 1600, Height: 1067}},
-	})
-	noPreview := platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: make([]byte, 64)})
+// Every RAW is read from its own file (spec 2026-12-01 §4): one Properties
+// call by path, no thumbnail, and the size is the file's.
+func TestNativeReader_RAWReadsTheFileItself(t *testing.T) {
 	cases := []struct {
-		name         string
-		path         string
-		wantW, wantH int
+		name, fixture string
+		wantKey       func(t *testing.T) string
 	}{
-		{"preview", withPreview, 1600, 1067},
-		{"no preview", noPreview, 6000, 4000},
+		{"DSCF0001.RAF", "fuji_raf_jpeg.json", fujiDeviceKey},
+		{"IMG_0001.DNG", "dng_container.json", nil},
+		{"IMG_0001.CR3", "dng_container.json", nil},
+		{"DSC_0001.nef", "dng_container.json", nil},
+		{"DSC00001.ARW", "dng_container.json", nil},
+		{"P0000001.ORF", "dng_container.json", nil},
+		{"P1000001.RW2", "dng_container.json", nil},
+		{"IMGP0001.PEF", "dng_container.json", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			stills := &platformtest.Stills{Props: map[string]map[string]any{tc.path: dngProps6000x4000()}}
-			m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, tc.path)
-			if m.Width != tc.wantW || m.Height != tc.wantH {
-				t.Errorf("size = %dx%d, want %dx%d", m.Width, m.Height, tc.wantW, tc.wantH)
+			path := rawFile(t, tc.name)
+			props := loadDict(t, "imageio", tc.fixture)
+			props["PixelWidth"], props["PixelHeight"] = 6000, 4000
+			props["{Exif}"].(map[string]any)["PixelXDimension"] = 6000
+			props["{Exif}"].(map[string]any)["PixelYDimension"] = 4000
+			stills := &platformtest.Stills{Props: map[string]map[string]any{path: props}}
+			m, rec := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
+
+			calls := stills.Calls()
+			if len(calls) != 1 || calls[0].Method != "Properties" || calls[0].Path != path || calls[0].Data != nil {
+				t.Fatalf("Stills calls = %+v; want one Properties call of the file's path", calls)
+			}
+			if tc.wantKey != nil {
+				if got, want := DeviceKey(m), tc.wantKey(t); got != want {
+					t.Errorf("DeviceKey = %q, want %q", got, want)
+				}
+			} else if key := DeviceKey(m); !strings.HasSuffix(key, "#TESTSERIAL01") {
+				t.Errorf("DeviceKey = %q, want the file's serial", key)
+			}
+			if c, ok := Captured(m); !ok || c == 0 {
+				t.Errorf("Captured = %d, %v; want the file's DateTimeOriginal", c, ok)
+			}
+			if m.Width != 6000 || m.Height != 4000 {
+				t.Errorf("size = %dx%d, want the file's 6000x4000", m.Width, m.Height)
+			}
+			if rec["SourceFile"] != filepath.Base(path) || rec["File:FileModifyDate"] == nil {
+				t.Errorf("SourceFile = %v, File:FileModifyDate = %v", rec["SourceFile"], rec["File:FileModifyDate"])
 			}
 		})
 	}
 }
 
-func TestNativeReader_DNGDimensionsFromThePreviewThatDecodes(t *testing.T) {
-	path := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: make([]byte, 64),
-		Previews: []platformtest.DNGPreview{
-			{JPEG: platformtest.MakeJPEG(t, 1600, 1067), Width: 1600, Height: 1067, DamageBody: true},
-			{JPEG: platformtest.MakeJPEG(t, 256, 171), Width: 256, Height: 171},
-		},
-	})
-	// The fake's Thumbnail decodes Data fully and fails on the damaged body.
-	stills := &platformtest.Stills{Props: map[string]map[string]any{path: dngProps6000x4000()}}
-	m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
-	if m.Width != 256 || m.Height != 171 {
-		t.Errorf("size = %dx%d, want 256x171", m.Width, m.Height)
-	}
-}
-
-func TestNativeReader_DNGCancelled(t *testing.T) {
-	path := platformtest.MakeDNG(t, platformtest.DNGOptions{
-		RawStrip: make([]byte, 64),
-		Previews: []platformtest.DNGPreview{{JPEG: platformtest.MakeJPEG(t, 64, 43), Width: 64, Height: 43}},
-	})
+func TestNativeReader_RAWCancelled(t *testing.T) {
+	path := rawFile(t, "IMG_0001.CR3")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	r := &NativeReader{Stills: &platformtest.Stills{}, Video: &platformtest.Video{}}

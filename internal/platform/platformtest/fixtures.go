@@ -3,7 +3,6 @@ package platformtest
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -79,30 +78,7 @@ func MakeRAF(t testing.TB, jpegData []byte) string {
 	return writeFixture(t, "TEST0001.RAF", data)
 }
 
-// DNGPreview is one JPEG preview of a synthetic DNG.
-type DNGPreview struct {
-	JPEG          []byte
-	Width, Height int
-	// DamageBody keeps the JPEG's SOI/SOF/SOS header and cuts the scan
-	// data to 16 bytes.
-	DamageBody bool
-	// Chained makes the preview reachable only through IFD0's next-IFD
-	// offset instead of through SubIFDs.
-	Chained bool
-}
-
-// DNGOptions describes a synthetic DNG.
-type DNGOptions struct {
-	// Orientation is IFD0's Orientation tag; 0 omits the tag.
-	Orientation int
-	// Previews in order; the SubIFD ones follow the raw image, the chained
-	// ones form IFD0's next-IFD chain.
-	Previews []DNGPreview
-	// RawStrip is the raw image's single strip.
-	RawStrip []byte
-}
-
-// TIFF tags and field types used by MakeDNG.
+// TIFF tags and field types used by MakeNativeDNG.
 const (
 	tagNewSubFileType  = 0x00FE
 	tagImageWidth      = 0x0100
@@ -124,147 +100,9 @@ const (
 
 	compressionJPEG  = 7
 	photometricYCbCr = 6
-	photometricCFA   = 32803
 )
 
-// MakeDNG writes a synthetic little-endian DNG and returns its path. IFD0
-// carries DNGVersion, Make "TESTCAM", Model "D1", Orientation,
-// NewSubFileType 1 and SubIFDs; the first SubIFD is the raw image
-// (NewSubFileType 0, Compression 7, PhotometricInterpretation 32803, strip
-// RawStrip), the following ones the non-chained previews (NewSubFileType 1,
-// Compression 7, PhotometricInterpretation 6, ImageWidth, ImageLength, one
-// strip). Chained previews follow IFD0 through next-IFD offsets.
-func MakeDNG(t testing.TB, o DNGOptions) string {
-	t.Helper()
-	data, err := buildDNG(o)
-	if err != nil {
-		t.Fatalf("MakeDNG: %v", err)
-	}
-	return writeFixture(t, "TEST0001.DNG", data)
-}
-
-func buildDNG(o DNGOptions) ([]byte, error) {
-	w := &tiffWriter{buf: []byte{'I', 'I', 42, 0, 0, 0, 0, 0}}
-
-	rawOff, rawLen, err := w.blob(o.RawStrip)
-	if err != nil {
-		return nil, err
-	}
-	type strip struct {
-		p        DNGPreview
-		off, len uint32
-	}
-	strips := make([]strip, 0, len(o.Previews))
-	for i, p := range o.Previews {
-		body := p.JPEG
-		if p.DamageBody {
-			if body, err = damageJPEG(body); err != nil {
-				return nil, fmt.Errorf("preview %d: %w", i, err)
-			}
-		}
-		off, n, err := w.blob(body)
-		if err != nil {
-			return nil, err
-		}
-		strips = append(strips, strip{p: p, off: off, len: n})
-	}
-	makeOff, _, err := w.blob([]byte("TESTCAM\x00"))
-	if err != nil {
-		return nil, err
-	}
-
-	previewIFD := func(s strip, next uint32) (uint32, error) {
-		width, err := u32(s.p.Width)
-		if err != nil {
-			return 0, err
-		}
-		height, err := u32(s.p.Height)
-		if err != nil {
-			return 0, err
-		}
-		return w.ifd([]ifdEntry{
-			longEntry(tagNewSubFileType, 1),
-			longEntry(tagImageWidth, width),
-			longEntry(tagImageLength, height),
-			shortEntry(tagCompression, compressionJPEG),
-			shortEntry(tagPhotometric, photometricYCbCr),
-			longEntry(tagStripOffsets, s.off),
-			longEntry(tagStripByteCounts, s.len),
-		}, next)
-	}
-
-	rawIFD, err := w.ifd([]ifdEntry{
-		longEntry(tagNewSubFileType, 0),
-		shortEntry(tagCompression, compressionJPEG),
-		shortEntry(tagPhotometric, photometricCFA),
-		longEntry(tagStripOffsets, rawOff),
-		longEntry(tagStripByteCounts, rawLen),
-	}, 0)
-	if err != nil {
-		return nil, err
-	}
-	subIFDs := []uint32{rawIFD}
-	var chained []strip
-	for _, s := range strips {
-		if s.p.Chained {
-			chained = append(chained, s)
-			continue
-		}
-		off, err := previewIFD(s, 0)
-		if err != nil {
-			return nil, err
-		}
-		subIFDs = append(subIFDs, off)
-	}
-	// Write the chain back to front so each IFD knows its successor.
-	var firstChained uint32
-	for _, s := range slices.Backward(chained) {
-		if firstChained, err = previewIFD(s, firstChained); err != nil {
-			return nil, err
-		}
-	}
-
-	nSub, err := u32(len(subIFDs))
-	if err != nil {
-		return nil, err
-	}
-	subEntry := ifdEntry{tag: tagSubIFDs, typ: typeLong, count: nSub}
-	if len(subIFDs) == 1 {
-		binary.LittleEndian.PutUint32(subEntry.value[:], subIFDs[0])
-	} else {
-		arr := make([]byte, 0, 4*len(subIFDs))
-		for _, off := range subIFDs {
-			arr = binary.LittleEndian.AppendUint32(arr, off)
-		}
-		arrOff, _, err := w.blob(arr)
-		if err != nil {
-			return nil, err
-		}
-		binary.LittleEndian.PutUint32(subEntry.value[:], arrOff)
-	}
-
-	entries := []ifdEntry{
-		longEntry(tagNewSubFileType, 1),
-		{tag: tagMake, typ: typeASCII, count: 8, value: le32(makeOff)},
-		{tag: tagModel, typ: typeASCII, count: 3, value: [4]byte{'D', '1', 0, 0}},
-		subEntry,
-		{tag: tagDNGVersion, typ: typeByte, count: 4, value: [4]byte{1, 4, 0, 0}},
-	}
-	if o.Orientation != 0 {
-		if o.Orientation < 0 || o.Orientation > math.MaxUint16 {
-			return nil, fmt.Errorf("orientation %d out of range", o.Orientation)
-		}
-		entries = append(entries, shortEntry(tagOrientation, uint16(o.Orientation)))
-	}
-	ifd0, err := w.ifd(entries, firstChained)
-	if err != nil {
-		return nil, err
-	}
-	binary.LittleEndian.PutUint32(w.buf[4:], ifd0)
-	return w.buf, nil
-}
-
-// NativeDNG describes a small DNG that macOS ImageIO opens, unlike MakeDNG's:
+// NativeDNG describes a small DNG that macOS ImageIO opens:
 // IFD0 is a Width×Height JPEG preview, its one SubIFD an uncompressed 8-bit
 // RGB LinearRaw image of RawWidth×RawHeight, with the colour tags a DNG
 // reader needs. A thumbnail of its embedded preview is therefore
@@ -276,7 +114,6 @@ type NativeDNG struct {
 	Orientation int
 }
 
-// Tags and values MakeNativeDNG adds to MakeDNG's.
 const (
 	tagBitsPerSample     = 0x0102
 	tagSamplesPerPixel   = 0x0115
@@ -404,33 +241,6 @@ func buildNativeDNG(o NativeDNG) ([]byte, error) {
 		return nil, fmt.Errorf("raw pixels at %d, want %d: %v", off, rawOff, err)
 	}
 	return w.buf, nil
-}
-
-// damageJPEG keeps a JPEG's header up to the end of its SOS segment and only
-// the first 16 bytes of the scan data.
-func damageJPEG(data []byte) ([]byte, error) {
-	if len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
-		return nil, errors.New("damage jpeg: no SOI marker")
-	}
-	pos := 2
-	for pos+4 <= len(data) {
-		if data[pos] != 0xFF {
-			return nil, fmt.Errorf("damage jpeg: no marker at offset %d", pos)
-		}
-		marker := data[pos+1]
-		end := pos + 2 + int(binary.BigEndian.Uint16(data[pos+2:]))
-		if end > len(data) {
-			return nil, fmt.Errorf("damage jpeg: segment at offset %d runs past the end", pos)
-		}
-		if marker == 0xDA {
-			if end+16 > len(data) {
-				return nil, errors.New("damage jpeg: scan data shorter than 16 bytes")
-			}
-			return slices.Clone(data[:end+16]), nil
-		}
-		pos = end
-	}
-	return nil, errors.New("damage jpeg: no SOS marker")
 }
 
 // u32 converts a length or size to a TIFF/RAF 32-bit field.

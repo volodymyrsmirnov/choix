@@ -349,11 +349,8 @@ func TestJob_HostileContentCompletes(t *testing.T) {
 	id, root := h.folder(t, "a #1?b%41")
 	jobTestWriteShots(t, stills, root, 64, 48, time.Second, "good.jpg")
 
-	dng, err := os.ReadFile(platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: make([]byte, 64)}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "nopreview.dng"), dng, 0o644); err != nil { //nolint:gosec // test file
+	// A DNG with no image in it at all: nothing can read it.
+	if err := os.WriteFile(filepath.Join(root, "nopreview.dng"), make([]byte, 64), 0o644); err != nil { //nolint:gosec // test file
 		t.Fatal(err)
 	}
 	// The picks directory is a symlink to a folder outside, holding a photo.

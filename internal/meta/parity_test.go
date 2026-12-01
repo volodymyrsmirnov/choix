@@ -22,7 +22,6 @@ import (
 
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/avmedia"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/imageio"
-	"github.com/volodymyrsmirnov/choix/internal/rawpreview"
 	"github.com/volodymyrsmirnov/choix/internal/scanner"
 )
 
@@ -310,11 +309,10 @@ func parityCompare(ctx context.Context, reader *NativeReader, f parityFile, v1 [
 		return []parityDiff{{"native record", "parse: " + err.Error()}}
 	}
 
-	// C34: a DNG's width and height are those of the preview that decodes.
-	if rawpreview.Kind(f.abs) == "dng" {
-		if p, err := rawpreview.Embedded(f.abs, rawpreview.Usable(ctx, reader.Stills)); err == nil {
-			want.Width, want.Height = p.Width, p.Height
-		}
+	// A RAW's size is the RAW's image size, read from the file; v1 stored
+	// the embedded JPEG's (spec 2026-12-01 §4), so it is not compared.
+	if scanner.IsRaw(f.abs) {
+		want.Width, want.Height = got.Width, got.Height
 	}
 
 	var diffs []parityDiff
