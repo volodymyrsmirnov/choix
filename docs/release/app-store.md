@@ -25,7 +25,7 @@ the listing.
 | Marketing URL | none |
 | Copyright | 2026 INKHORN TECH - FZCO |
 | App Review contact | INKHORN TECH - FZCO, hey@inkhorn.tech (phone in App Store Connect); no sign-in |
-| Version | 2.2.0, matching the release tag `v2.2.0` that `task package:mas` stamps into the build |
+| Version | 2.4.0, matching the release tag `v2.4.0` that `task package:mas` stamps into the build |
 | Screenshots | Five, 2880 × 1800: Library, cluster grid, Focus, Compare, Settings |
 
 ## Promotional text
@@ -35,7 +35,7 @@ Walk in with a 2,000-photo trip dump, walk out an hour later with a picks folder
 ## Keywords
 
 ```
-cull,culling,culler,photo picker,raw,raf,dng,heic,burst,similar,duplicate,select,sort,shoot,keeper
+cull,culling,photo picker,raw,cr3,nef,arw,raf,dng,heic,burst,similar,duplicate,select,shoot,keeper
 ```
 
 ## Description
@@ -54,7 +54,9 @@ HOW IT WORKS
 • Picks are copied into a picks folder inside the shoot, ready for your editor. Originals are never moved, renamed or changed.
 
 FORMATS
-RAF and DNG raw files (using the preview the camera embeds), HEIC, JPEG, TIFF and PNG photos, and MOV, MP4 and M4V videos.
+• Camera RAW from every major maker, using the preview the camera embeds: Canon (CR2, CR3), Nikon (NEF, NRW), Sony (ARW), Fujifilm (RAF), Olympus and OM System (ORF), Panasonic (RW2), Pentax (PEF) and DNG from any camera or phone.
+• HEIC, JPEG, TIFF and PNG photos.
+• MOV, MP4 and M4V videos.
 
 PRIVATE BY DESIGN
 • Nothing leaves your Mac. Choix makes no network requests, needs no account and collects no data.
@@ -70,12 +72,18 @@ SAFE WITH YOUR FILES
 Requires a Mac with Apple silicon and macOS 14 or later.
 ```
 
+## What's New in 2.4
+
+```
+Camera RAW from every major maker: Choix now reads Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW, Olympus and OM System ORF, Panasonic RW2 and Pentax PEF, alongside Fujifilm RAF and DNG. RAW files open as fast as JPEGs, because Choix uses the preview your camera stores inside each file.
+```
+
 ## Notes for App Review
 
 ```
 No sign-in is needed: Choix has no accounts and makes no network requests.
 
-To review Choix you need a folder that contains photos or images (JPEG, HEIC, PNG, TIFF, or camera RAW such as DNG); videos (MOV, MP4) work too. Choix works only on folders the user chooses.
+To review Choix you need a folder that contains photos or images (JPEG, HEIC, PNG, TIFF, or camera RAW such as CR3, NEF, ARW, RAF or DNG); videos (MOV, MP4) work too. Choix works only on folders the user chooses.
 
 1. Launch Choix. The Library is empty.
 2. Click Add Folder (⌘O) and choose a folder of photos in the system file picker, or drop the folder onto the window.

@@ -46,9 +46,9 @@ verdicts and archive-independent measurements only.
      directories exactly as the engine works them out — the effective picks directory and every other directory
      earlier picks were exported to (`picks.EffectiveDir` over the folder's `state.db` and the `picks_dir` setting),
      each validated, and left out when `state.db` holds scanned originals under it (then it is walked as originals);
-   - every non-failed photo has `thumb` and `preview` rows whose files exist and match the rows. RAF/DNG: width
-     `min(limit, displayed width of the embedded JPEG)` — the candidate the engine uses, read through the same ImageIO
-     reader, its orientation applied — so neither a missing downscale nor an upscale passes. Other stills: long side
+   - every non-failed photo has `thumb` and `preview` rows whose files exist and match the rows. A camera RAW:
+     width at most the limit, and the size ImageIO's embedded preview gives for the same request, its orientation
+     applied, so neither a missing downscale nor a RAW decode in its place passes. Other stills: long side
      `min(limit, the source's long side)`. Limits 256 and 1600. Every video has five keyframes;
    - the folder has clusters, and at least 99 % of non-failed files have a feature print (768 values, stamped
      `analyze.PrintID`);

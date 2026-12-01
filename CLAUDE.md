@@ -81,7 +81,7 @@ internal/app/runtime      composition root: builds every core, connects them, ow
   │    └─ darwin/{bookmark,volumes,workspace,imageio,avmedia,vision}   cgo + Objective-C, no Wails
   │
   └─ engine               store, scanner, pipeline, analyze, group, picks, quality, config, thumb, meta,
-                          rawpreview, safefs, appdir
+                          safefs, appdir
 ```
 
 **Core and facade.** Each `internal/app/*` service package has a **core** type with the Go API other packages use, and a stateless **`Service` facade** whose exported methods are exactly the frontend bindings. Wails binds every exported method of a registered service, so nothing else may be exported on a `Service`. `cmd/choix` registers four: `Library`, `Catalog`, `Settings`, `System`; the `media` handler is mounted with route `/media`. Services take their dependencies through constructors (platform interfaces, clock, emitter), so their tests construct them directly with the `platformtest` fakes: no window, no cgo.
@@ -123,7 +123,6 @@ choix/
 │   │   └── darwin/           bookmark/ volumes/ workspace/ imageio/ avmedia/ vision/ (cgo + Objective-C)
 │   ├── appdir/               Application Support and Logs paths (NSSearchPathForDirectoriesInDomains)
 │   ├── safefs/               the only way to write inside a folder: confined, symlink-resistant, exclusive
-│   ├── rawpreview/           RAF and DNG embedded-JPEG readers (pure Go, read-only)
 │   ├── meta/                 native reader → v1-compatible record → the one parser (parse.go); backfills
 │   ├── thumb/                thumbnail tiers and cache on platform.Stills / platform.Video
 │   ├── store/                per-folder state.db: migrations/, repos, Durable
@@ -278,13 +277,13 @@ Driver: `modernc.org/sqlite` (pure Go). Don't switch to `mattn/go-sqlite3` witho
 
 Choix runs no external tool: exiftool, ffmpeg and sips were removed and replaced by Apple frameworks in-process (`internal/platform/darwin/imageio` for stills, `avmedia` for video, `vision` for the feature print).
 
-- **Formats** (`internal/scanner/format.go`): RAF, DNG, HEIC/HEIF, JPEG, TIFF and PNG stills; mov, mp4 and m4v video.
-- **RAW stills use the embedded JPEG.** `internal/rawpreview` reads it straight from the RAF or DNG container (pure Go, read-only); a full RAW decode is the last resort, for a file without a usable preview. The embedded JPEG carries the in-camera look the feature print and the quality score are computed from (through the preview tier), and is far faster.
-- **Metadata from the right source.** A RAF's metadata comes from its embedded JPEG; a DNG's from the container (IFD0 and Exif IFD), with the pixel size of the embedded preview the thumbnails use; a video's from AVFoundation plus the `mvhd` atom read in Go (`QuickTime:CreateDate`).
+- **Formats** (`internal/scanner/format.go`): camera RAW (Fujifilm RAF, DNG, Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW, Olympus/OM System ORF, Panasonic RW2, Pentax PEF; every one stored with `files.format` `raf` and flagged `Raw`), HEIC/HEIF, JPEG, TIFF and PNG stills; mov, mp4 and m4v video. Adding a RAW format is one line in that table (`docs/superpowers/specs/2026-12-01-camera-raw-formats-design.md`).
+- **RAW stills use the embedded JPEG, picked by ImageIO.** `thumb.Photo` asks for a RAW's tier by path with `platform.ImageInput.Embedded`, which makes ImageIO use the preview the camera embedded (`kCGImageSourceCreateThumbnailFromImageIfAbsent`) and decode the RAW only when there is none. In that mode the size hint is not capped at the RAW's own size: asked for the full size, ImageIO decodes the RAW instead. `Embedded` is never set for JPEG, HEIC, PNG or TIFF, whose embedded preview is a tiny EXIF thumbnail. The embedded JPEG carries the in-camera look the feature print and the quality score are computed from (through the preview tier), and is far faster. `task rawsamples:fetch` and `task test:rawsamples` check 36 public samples of every supported RAW format through the real ImageIO.
+- **Metadata from the right source.** A still's metadata, a RAW's included, comes from the file itself through ImageIO (a RAW's size is its image size); a video's from AVFoundation plus the `mvhd` atom read in Go (`QuickTime:CreateDate`). Reading a RAF from its container gives the same device key as v1's read of its embedded JPEG.
 - **One parser.** `meta.NativeReader` maps the ImageIO and AVFoundation dictionaries to a JSON record keyed like exiftool's `-j -G -n` output (`EXIF:Make`, `MakerNotes:SerialNumber`, `QuickTime:CreateDate`, …), though the app never runs exiftool. That record goes through the unchanged `meta.Parse` and is stored in `raw_exif`, so rows written by v1 and by the app are indistinguishable to `BackfillGPS` and `BackfillDeviceKey`.
 - **The device key is make + model + serial number** (`meta.DeviceKey`: `"<Make> <Model>#<Serial>"`, `"Unknown"` without make or model). It must match what v1 stored, or a folder scanned by v1 and extended by the app splits one camera into two devices.
 - **Parity test.** `internal/meta/parity_test.go` compares the native record with exiftool's on a real corpus. It is a dev-only check: the app never uses exiftool, and the test skips when exiftool is not installed or `CHOIX_UAT_ROOT` is not set.
-- **Thumbnails** (v1's contract): tiers `thumb` 256 (Library grid, Focus rail), `preview` 1600 (Focus), `full` 4096 (made on demand by the media handler for originals the webview cannot show, such as HEIC and RAW). A tier made from an embedded JPEG is at most that many pixels **wide**; one made from any other still, or a decoded RAW, has its **long side** at most that. Output is JPEG at `<folder>/.choix/thumbs/<file_id % 256 as %02x>/<file_id>-<tier>.jpg`.
+- **Thumbnails** (v1's contract): tiers `thumb` 256 (Library grid, Focus rail), `preview` 1600 (Focus), `full` 4096 (made on demand by the media handler for originals the webview cannot show, such as HEIC and RAW). A RAW's tier is at most that many pixels **wide**; any other still's has its **long side** at most that. Output is JPEG at `<folder>/.choix/thumbs/<file_id % 256 as %02x>/<file_id>-<tier>.jpg`.
 - **Video:** five full-size keyframes (at 0, 25, 50, 75 and 95 % of the duration) in `<id>-keyframes/`; the `thumb` (256 wide) and `preview` (1600 wide) tiers are made from the first one.
 
 ---
