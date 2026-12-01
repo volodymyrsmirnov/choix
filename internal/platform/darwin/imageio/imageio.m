@@ -211,8 +211,14 @@ static long dictLong(CFDictionaryRef dict, CFStringRef key) {
 // With embedded, w×h is the RAW's size, not its preview's, and the result
 // is not capped at the RAW's long side: asked for the source's full size,
 // ImageIO decodes the RAW instead of using its smaller preview. ImageIO
-// never scales a thumbnail up, so a larger bound is harmless.
+// never scales a thumbnail up, so a larger bound is harmless. A RAW whose
+// size ImageIO does not report (a camera model newer than this macOS) gets
+// a long-side bound four times the width limit, so that a portrait preview
+// still reaches the width; boundedSize then brings it to the limit.
 static long maxPixelSize(long w, long h, int o, long limit, int fitWidth, int embedded) {
+	if (fitWidth && embedded && (w <= 0 || h <= 0)) {
+		return 4 * limit;
+	}
 	if (!fitWidth || w <= 0 || h <= 0) {
 		return limit;
 	}

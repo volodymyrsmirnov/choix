@@ -81,7 +81,9 @@ func (n *NativeReader) readVideo(ctx context.Context, absPath string, fi FileInf
 
 // readStill reads a still's properties from the file itself. A camera RAW
 // included: ImageIO reads make, model, serial, dates and GPS from the RAW
-// container, and its size is the RAW's image size (spec 2026-12-01 §4).
+// container. Its size is what ImageIO reports, {Exif} PixelXDimension
+// first: for a RAF that is still the embedded JPEG's, as in v1; for most
+// other RAWs the image size (spec 2026-12-01 §4).
 func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInfo) (map[string]any, error) {
 	props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
 	if err != nil {

@@ -308,7 +308,8 @@ Rules:
   the embedded preview itself (`kCGImageSourceCreateThumbnailFromImageIfAbsent`)
   and decodes the RAW only when the file has none; the Go RAF and DNG
   readers are gone. A RAW's metadata, and its reported size, come from the
-  RAW file.
+  RAW file through ImageIO (a RAF's reported size is still its embedded
+  JPEG's).
 - Accepted formats: RAF, DNG, HEIC, JPEG, TIFF, PNG stills and
   mov / mp4 / m4v video, and from 2.4 also CR2, CR3, NEF, NRW, ARW, ORF, RW2
   and PEF.

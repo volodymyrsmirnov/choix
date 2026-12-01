@@ -42,9 +42,9 @@ type Stills struct {
 	// from the file itself: the file is opened read-only and its JPEG header
 	// decoded, and the call fails, as a native decode does, when it cannot be
 	// read or is not a JPEG. With Embedded the size is that of the widest JPEG
-	// embedded anywhere in the file that decodes completely, as ImageIO uses
-	// a RAW's preview, and the call fails when there is none. Without
-	// ReadPaths such an input is a limit×limit square.
+	// embedded anywhere in the file that decodes completely, even when Props
+	// has a size, as ImageIO uses a RAW's preview; the call fails when there
+	// is none. Without ReadPaths such an input is a limit×limit square.
 	ReadPaths bool
 
 	mu    sync.Mutex
@@ -169,13 +169,15 @@ func (s *Stills) Thumbnail(ctx context.Context, in platform.ImageInput, limit in
 			pw, okW := propInt(props, "PixelWidth")
 			ph, okH := propInt(props, "PixelHeight")
 			switch {
-			case okW && okH && pw > 0 && ph > 0:
-				w, h = pw, ph
 			case s.ReadPaths && in.Embedded:
+				// ImageIO sizes an embedded preview by the preview, not by
+				// the RAW's own size in its properties.
 				var rerr error
 				if w, h, rerr = embeddedJPEGSize(in.Path); rerr != nil {
 					return platform.Image{}, fmt.Errorf("platformtest: thumbnail: %w", rerr)
 				}
+			case okW && okH && pw > 0 && ph > 0:
+				w, h = pw, ph
 			case s.ReadPaths:
 				var rerr error
 				if w, h, rerr = jpegFileSize(in.Path); rerr != nil {

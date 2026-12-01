@@ -556,6 +556,7 @@ tasks:
     cmds:
       - cmd: |
           set -eu
+          [ -s testdata/rawsamples.txt ] || { echo "testdata/rawsamples.txt is missing" >&2; exit 1; }
           mkdir -p .tmp/rawsamples
           grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence url; do
             out=".tmp/rawsamples/$name"

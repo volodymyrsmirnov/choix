@@ -22,6 +22,10 @@ import (
 // always.
 const rawSampleBudget = time.Second
 
+// minEmbeddedWidth is the narrowest embedded preview among the samples (a
+// phone DNG's 680 px), rounded down.
+const minEmbeddedWidth = 640
+
 // TestRawSamples checks every camera RAW in the folder CHOIX_RAW_SAMPLES
 // names (the public samples listed in testdata/rawsamples.txt, fetched by
 // `task rawsamples:fetch`) through the real ImageIO, the way the app reads
@@ -63,7 +67,8 @@ func TestRawSamples(t *testing.T) {
 			}
 
 			sizes := make([]string, 0, 3)
-			for _, limit := range []int{WidthThumb, WidthPreview, WidthFullJPEG} {
+			widths := map[int]int{}
+			for _, limit := range []int{WidthFullJPEG, WidthPreview, WidthThumb} {
 				start := time.Now()
 				img, err := Photo(ctx, stills, path, limit)
 				took := time.Since(start)
@@ -76,7 +81,21 @@ func TestRawSamples(t *testing.T) {
 				if limit == WidthPreview && took > rawSampleBudget {
 					t.Errorf("tier %d took %v; want under %v", limit, took, rawSampleBudget)
 				}
+				widths[limit] = img.Width
 				sizes = append(sizes, fmt.Sprintf("%dx%d", img.Width, img.Height))
+			}
+			// The full tier is the largest preview the camera stored (no
+			// camera embeds less than 640 px; a 160 px EXIF thumbnail would
+			// mean the preview was missed), and each smaller tier is that
+			// preview brought to its limit.
+			full := widths[WidthFullJPEG]
+			if full < minEmbeddedWidth {
+				t.Errorf("full tier %d wide; want the embedded preview, at least %d", full, minEmbeddedWidth)
+			}
+			for _, limit := range []int{WidthPreview, WidthThumb} {
+				if want := min(limit, full); widths[limit] != want {
+					t.Errorf("tier %d is %d wide; want %d", limit, widths[limit], want)
+				}
 			}
 			t.Logf("%s: %s", camera, strings.Join(sizes, ", "))
 		})
