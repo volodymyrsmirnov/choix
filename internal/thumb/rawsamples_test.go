@@ -1,0 +1,106 @@
+//go:build darwin
+
+package thumb
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/volodymyrsmirnov/choix/internal/platform"
+	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/imageio"
+	"github.com/volodymyrsmirnov/choix/internal/scanner"
+)
+
+// rawSampleBudget is how long the 1600 px tier of one sample may take: the
+// embedded preview comes back in well under it, a RAW decode does not
+// always.
+const rawSampleBudget = time.Second
+
+// TestRawSamples checks every camera RAW in the folder CHOIX_RAW_SAMPLES
+// names (the public samples listed in testdata/rawsamples.txt, fetched by
+// `task rawsamples:fetch`) through the real ImageIO, the way the app reads
+// them: the metadata names a camera and a capture time, and each tier is a
+// JPEG no wider than its limit, the 1600 px one made from the embedded
+// preview quickly. It skips when the variable is unset; nothing is written
+// to the folder.
+func TestRawSamples(t *testing.T) {
+	dir := os.Getenv("CHOIX_RAW_SAMPLES")
+	if dir == "" {
+		t.Skip("CHOIX_RAW_SAMPLES is not set (task rawsamples:fetch, then task test:rawsamples)")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read %s: %v", dir, err)
+	}
+	stills := imageio.New()
+	ctx := context.Background()
+	n := 0
+	for _, e := range entries {
+		if e.IsDir() || !scanner.IsRaw(e.Name()) {
+			continue
+		}
+		n++
+		path := filepath.Join(dir, e.Name())
+		t.Run(e.Name(), func(t *testing.T) {
+			props, err := stills.Properties(ctx, platform.ImageInput{Path: path})
+			if err != nil {
+				t.Fatalf("Properties: %v", err)
+			}
+			tiff, _ := props["{TIFF}"].(map[string]any)
+			exif, _ := props["{Exif}"].(map[string]any)
+			camera := strings.TrimSpace(asString(tiff["Make"]) + " " + asString(tiff["Model"]))
+			if asString(tiff["Make"]) == "" || asString(tiff["Model"]) == "" {
+				t.Errorf("camera = %q; want a make and a model", camera)
+			}
+			if asString(exif["DateTimeOriginal"]) == "" {
+				t.Errorf("no DateTimeOriginal")
+			}
+
+			sizes := make([]string, 0, 3)
+			for _, limit := range []int{WidthThumb, WidthPreview, WidthFullJPEG} {
+				start := time.Now()
+				img, err := Photo(ctx, stills, path, limit)
+				took := time.Since(start)
+				if err != nil {
+					t.Fatalf("Photo(%d): %v", limit, err)
+				}
+				if img.Width <= 0 || img.Width > limit || img.Height <= 0 {
+					t.Errorf("tier %d is %dx%d; want a width in 1..%d", limit, img.Width, img.Height, limit)
+				}
+				if limit == WidthPreview && took > rawSampleBudget {
+					t.Errorf("tier %d took %v; want under %v", limit, took, rawSampleBudget)
+				}
+				sizes = append(sizes, fmt.Sprintf("%dx%d", img.Width, img.Height))
+			}
+			t.Logf("%s: %s", camera, strings.Join(sizes, ", "))
+		})
+	}
+	if n == 0 {
+		t.Fatalf("%s holds no camera RAW", dir)
+	}
+	exts := map[string]bool{}
+	for _, e := range entries {
+		exts[strings.ToLower(filepath.Ext(e.Name()))] = true
+	}
+	var missing []string
+	for _, ext := range []string{".raf", ".dng", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".orf", ".rw2", ".pef"} {
+		if !exts[ext] {
+			missing = append(missing, ext)
+		}
+	}
+	slices.Sort(missing)
+	if len(missing) > 0 {
+		t.Logf("no sample of %s", strings.Join(missing, ", "))
+	}
+}
+
+func asString(v any) string {
+	s, _ := v.(string)
+	return strings.TrimSpace(s)
+}
