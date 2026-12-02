@@ -386,7 +386,7 @@ Specified in `2026-11-12-builtin-grouping-and-quality-design.md`; in short:
   build entry (§15).
 - Bundle identifier: `tech.inkhorn.choix` (from 2.2.0; 2.0.0 and 2.1.0 shipped as `com.github.volodymyrsmirnov.choix`)
   **[call]**, to be confirmed in the signing conversation. Product name
-  `Choix`. Deployment target macOS 14 (the Vision feature print revision the
+  `Choix`. Deployment target macOS 14, raised to 15 in 2.4 (`2026-12-01-camera-raw-formats-design.md` §2a) (the Vision feature print revision the
   app pins, revision 2, needs it; the first choice was macOS 13).
 - `Taskfile.yml` replaces the Makefile: `dev`, `build`, `package` (the
   `.app`, arm64), `test`, `test:e2e`, `lint`, `fmt`, `bindings`, `icons`,
@@ -465,7 +465,7 @@ the dependent work starts.
    feature-print request is a native call like an ImageIO call, run
    detached and holding a native slot until it really returns.
 5. **macOS on Apple Silicon only.** No universal binary. Deployment target
-   macOS 14 (the Vision feature print revision the app pins needs it).
+   macOS 14, raised to 15 in 2.4 (`2026-12-01-camera-raw-formats-design.md` §2a) (the Vision feature print revision the app pins needs it).
 6. **The app makes no network request.** Nothing is downloaded at run time
    or fetched at build time for the app's own function.
 7. No duplicate files at the schema level — unchanged.

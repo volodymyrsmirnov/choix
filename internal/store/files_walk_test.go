@@ -347,6 +347,12 @@ func TestRetryFailedRAW(t *testing.T) {
 		t.Fatal(err)
 	}
 	pickFile(t, s, ids[raw.Path])
+	// A RAW the walk could not read (an I/O error near its end) is not
+	// retried: its bytes are unreadable.
+	unread, err := s.Files().RecordDiscoveryFailure(File{Path: "Trip/DSCF0003.RAF", Size: 9, Mtime: 100, Kind: "photo", Format: "raf"}, newWalkRun(t, s), "read: input/output error")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	n, err := s.Files().RetryFailedRAW(context.Background())
 	if err != nil || n != 1 {
@@ -363,5 +369,8 @@ func TestRetryFailedRAW(t *testing.T) {
 	}
 	if p, err := s.Picks().Get(ids[raw.Path]); err != nil || p.State != "picked" {
 		t.Errorf("pick = %+v, %v; want it kept", p, err)
+	}
+	if f, _ := s.Files().GetByID(unread); f.ScanStatus != "failed" || !f.ErrMsg.Valid {
+		t.Errorf("unreadable RAF = status %q error %v; want it still failed", f.ScanStatus, f.ErrMsg)
 	}
 }

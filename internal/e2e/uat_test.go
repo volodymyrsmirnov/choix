@@ -132,7 +132,8 @@ func mediaFiles(root string, skip []string) ([]string, error) {
 			}
 			return nil
 		}
-		if _, ok := scanner.DetectFromExt(d.Name()); ok && !underAny(rel, skip) {
+		// AppleDouble files ("._" + name) are skipped, as the scanner does.
+		if _, ok := scanner.DetectFromExt(d.Name()); ok && !strings.HasPrefix(d.Name(), "._") && !underAny(rel, skip) {
 			out = append(out, rel)
 		}
 		return nil

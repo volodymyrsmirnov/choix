@@ -103,7 +103,7 @@ Feature print facts measured on macOS 27: revisions 1 and 2 are supported and 2 
 The eight hard rules in `CLAUDE.md` stay, with these edits:
 
 - **Rule 4 (cancellation).** The exception "one ONNX session creation or one inference is awaited" is deleted. A Vision feature-print request is a native call like an ImageIO call: it runs detached through `platform.Detach`, holds a native slot until it really returns, returns bytes and writes nothing.
-- **Rule 5 (platform).** The deployment target stays macOS 14.0. The reason becomes: the Vision feature print revision the app pins (revision 2) needs macOS 14.
+- **Rule 5 (platform).** The deployment target stays macOS 14.0 (raised to 15.0 in 2.4: `2026-12-01-camera-raw-formats-design.md` §2a). The reason becomes: the Vision feature print revision the app pins (revision 2) needs macOS 14.
 - **Rule 6 (downloads)** is replaced by: **"The app makes no network request."** Nothing is downloaded at run time or at build time for the app's own function. `net/http` appears only where it serves the webview (`internal/app/media`, `cmd/choix`), as `internal/retired_test.go` pins.
 - **Rule 8 (sandbox).** Unchanged, including the four entitlements. The rationale for `network.client` becomes "unused; removal pending the owner's check of the packaged app" (§14).
 

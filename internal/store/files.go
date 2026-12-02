@@ -413,13 +413,17 @@ func (r *FilesRepo) UpsertOnRescan(f File, run int64) (id int64, inserted bool, 
 // RetryFailedRAW sends every failed camera RAW (format 'raf') back to
 // 'discovered', its error cleared, so the stages try it again: ImageIO on
 // an older macOS cannot read every RAW, and the macOS or the app may have
-// been upgraded since. It returns how many rows it reset. Picks, ratings and
+// been upgraded since. A row the walk itself could not read (no content
+// hash: RecordDiscoveryFailure) stays failed: its bytes are unreadable,
+// whatever ImageIO could make of them, and the next walk that reads it
+// takes it up anyway. It returns how many rows it reset. Picks, ratings and
 // prints are not touched. The session calls it once per environment (see
 // session.rawRetryEnv), after a walk that completed, so a file that still
 // cannot be read is not re-processed on every folder open.
 func (r *FilesRepo) RetryFailedRAW(ctx context.Context) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE files SET scan_status = 'discovered', error = NULL WHERE scan_status = 'failed' AND format = 'raf'`)
+		`UPDATE files SET scan_status = 'discovered', error = NULL
+		 WHERE scan_status = 'failed' AND format = 'raf' AND content_hash <> ''`)
 	if err != nil {
 		return 0, fmt.Errorf("retry failed RAWs: %w", err)
 	}
