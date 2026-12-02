@@ -109,7 +109,7 @@ expect_eq CFBundleIconFile "$(plist_value "$info" CFBundleIconFile)" choix
 expect_eq CFBundlePackageType "$(plist_value "$info" CFBundlePackageType)" APPL
 expect_eq CFBundleShortVersionString "$(plist_value "$info" CFBundleShortVersionString)" 2.0.0
 expect_eq CFBundleVersion "$(plist_value "$info" CFBundleVersion)" 42
-expect_eq LSMinimumSystemVersion "$(plist_value "$info" LSMinimumSystemVersion)" 15.0
+expect_eq LSMinimumSystemVersion "$(plist_value "$info" LSMinimumSystemVersion)" 14.0
 expect_eq LSApplicationCategoryType "$(plist_value "$info" LSApplicationCategoryType)" \
 	public.app-category.photography
 expect_eq "LSArchitecturePriority count" "$(plutil -extract LSArchitecturePriority raw -o - "$info")" 1

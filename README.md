@@ -56,9 +56,10 @@ RAW files open as fast as JPEGs: Choix shows the largest preview your camera
 stores inside each RAW, through Apple's own RAW support, and decodes the RAW
 itself only for a file that has no usable preview. Every format is checked against
 public sample files from several generations of each maker's cameras
-(`task rawsamples:fetch`, `task test:rawsamples`) on macOS 15, 26 and 27. A RAW
-from a camera newer than your macOS may not open until macOS supports it;
-Fujifilm RAF always opens. Shooting RAW+JPEG? Both
+(`task rawsamples:fetch`, `task test:rawsamples`) on macOS 15, 26 and 27. RAW
+support comes from macOS: a RAW from a camera newer than your macOS may not open
+until macOS supports it. On macOS 14 and 15 that includes RAFs from recent Fujifilm
+cameras (X-T2 and later), which macOS 26 reads. Shooting RAW+JPEG? Both
 files appear, normally side by side in the same group; pick whichever you want copied.
 
 ![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)
@@ -67,7 +68,7 @@ files appear, normally side by side in the same group; pick whichever you want c
 
 ## Install
 
-Choix needs macOS 15 or later on a Mac with Apple Silicon. There is no Intel
+Choix needs macOS 14 or later on a Mac with Apple Silicon. There is no Intel
 build. It is free.
 
 - **Mac App Store**: [Choix: Photo Culling](https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12).
@@ -226,7 +227,7 @@ imported: a sandboxed app cannot read them.
 
 ## Building from source
 
-You need macOS 15 or later on Apple Silicon, the Xcode command-line tools,
+You need macOS 14 or later on Apple Silicon, the Xcode command-line tools,
 [Go](https://go.dev) 1.26.2 or later, [bun](https://bun.sh),
 [golangci-lint](https://golangci-lint.run) and [Task](https://taskfile.dev).
 

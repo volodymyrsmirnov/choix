@@ -14,7 +14,7 @@ package avmedia
 /*
 // The deployment target applies to compiling only: on the linker it would
 // make ld warn about every object built without it.
-#cgo CFLAGS: -fobjc-arc -mmacosx-version-min=15.0
+#cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.0
 #cgo LDFLAGS: -framework Foundation -framework AVFoundation -framework CoreMedia -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers
 #include <stdlib.h>
 #include "avmedia.h"

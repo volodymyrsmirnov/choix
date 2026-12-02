@@ -8,7 +8,7 @@
 package imageio
 
 /*
-#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=15.0
+#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=14.0
 #cgo LDFLAGS: -framework Foundation -framework CoreFoundation -framework CoreGraphics -framework ImageIO
 #include <stdlib.h>
 #include "imageio.h"

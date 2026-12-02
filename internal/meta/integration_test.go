@@ -68,20 +68,11 @@ func TestScannerMetadataPipeline(t *testing.T) {
 	}
 }
 
-// On the real ImageIO, a RAF it cannot read (this synthetic one, as macOS
-// 15 and recent X-Trans RAFs) is read from the JPEG behind its header
-// instead of failing: here a 160x107 JPEG.
+// On the real ImageIO, a RAF it cannot read (this synthetic one) fails:
+// Choix reads what ImageIO reads.
 func TestNativeReader_RealImageIOUnreadableRAF(t *testing.T) {
 	path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 160, 107))
-	out, err := (&NativeReader{Stills: imageio.New(), Video: avmedia.New()}).Read(context.Background(), path)
-	if err != nil {
-		t.Fatalf("Read: %v", err)
-	}
-	m, err := Parse(out)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if m.Width != 160 || m.Height != 107 {
-		t.Errorf("size = %dx%d; want the embedded JPEG's 160x107", m.Width, m.Height)
+	if _, err := (&NativeReader{Stills: imageio.New(), Video: avmedia.New()}).Read(context.Background(), path); err == nil {
+		t.Fatal("Read: want an error")
 	}
 }

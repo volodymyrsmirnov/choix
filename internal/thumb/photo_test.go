@@ -104,32 +104,16 @@ func TestPhoto_CancelledReturnsContextError(t *testing.T) {
 	}
 }
 
-// A RAF this macOS cannot read (ImageIO fails on it) falls back to the JPEG
-// behind its header, by width, as 2.3 read every RAF.
-func TestPhoto_UnreadableRAFFallsBackToItsEmbeddedJPEG(t *testing.T) {
-	raf := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 600, 400))
-	s := &platformtest.Stills{Fail: map[string]error{raf: errors.New("ImageIO made no thumbnail")}}
-	img, err := Photo(context.Background(), s, raf, WidthThumb)
-	if err != nil {
-		t.Fatalf("Photo: %v", err)
-	}
-	calls := s.Calls()
-	if len(calls) != 2 || calls[0].Path != raf || calls[1].Path != "" || calls[1].Data == nil || calls[1].Fit != platform.FitWidth {
-		t.Fatalf("calls = %+v; want the path, then the embedded JPEG by width", calls)
-	}
-	if img.Width != 256 || img.Height != 171 {
-		t.Fatalf("image = %dx%d; want 256x171", img.Width, img.Height)
-	}
-}
-
-// Only a RAF has that fallback; any other RAW ImageIO cannot read fails.
-func TestPhoto_UnreadableOtherRAWFails(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "DSC_0001.NEF")
-	s := &platformtest.Stills{Fail: map[string]error{p: errors.New("ImageIO made no thumbnail")}}
-	if _, err := Photo(context.Background(), s, p, WidthThumb); err == nil {
-		t.Fatal("Photo: want an error")
-	}
-	if n := len(s.Calls()); n != 1 {
-		t.Fatalf("%d calls; want 1", n)
+// A RAW ImageIO cannot read fails: there is no other reader.
+func TestPhoto_UnreadableRAWFails(t *testing.T) {
+	for _, name := range []string{"DSC_0001.NEF", "DSCF0001.RAF"} {
+		p := filepath.Join(t.TempDir(), name)
+		s := &platformtest.Stills{Fail: map[string]error{p: errors.New("ImageIO made no thumbnail")}}
+		if _, err := Photo(context.Background(), s, p, WidthThumb); err == nil {
+			t.Fatalf("%s: Photo: want an error", name)
+		}
+		if n := len(s.Calls()); n != 1 {
+			t.Fatalf("%s: %d calls; want 1", name, n)
+		}
 	}
 }

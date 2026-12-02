@@ -3,7 +3,6 @@ package meta
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -11,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/volodymyrsmirnov/choix/internal/platform"
-	"github.com/volodymyrsmirnov/choix/internal/rafjpeg"
 )
 
 // Reader produces a file's metadata record: a JSON array holding one object
@@ -87,47 +85,15 @@ func (n *NativeReader) readVideo(ctx context.Context, absPath string, fi FileInf
 // first: for a RAF that is still the embedded JPEG's, as in v1; for most
 // other RAWs the image size (spec 2026-12-01 §4).
 //
-// A RAF whose container ImageIO cannot read (an error, or properties without
-// a make: macOS 15 and recent X-Trans RAFs) is read from the JPEG behind its
-// header instead, as 2.3 read every RAF; it carries the same make, model,
-// serial and dates.
+// A RAW this macOS's ImageIO cannot read fails (and is retried once after
+// an upgrade of macOS or Choix).
 func (n *NativeReader) readStill(ctx context.Context, absPath string, fi FileInfo) (map[string]any, error) {
 	props, err := n.Stills.Properties(ctx, platform.ImageInput{Path: absPath})
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, fmt.Errorf("image properties: %w", ctxErr)
 	}
-	if (err != nil || !hasMake(props)) && rafjpeg.Is(absPath) {
-		jpg, jerr := rafjpeg.Embedded(absPath)
-		switch {
-		case jerr == nil:
-			jprops, jerr := n.Stills.Properties(ctx, platform.ImageInput{Data: jpg})
-			switch {
-			case jerr == nil:
-				props, err = jprops, nil
-			case err == nil:
-				// The container named no camera and its JPEG cannot be
-				// read either: a failure (retried after an upgrade), not a
-				// record of an unknown camera.
-				err = fmt.Errorf("embedded JPEG: %w", jerr)
-			}
-		case !errors.Is(jerr, rafjpeg.ErrNoPreview):
-			// An I/O error (the volume went away): not this file's fault,
-			// and never a record without its camera.
-			return nil, fmt.Errorf("embedded JPEG: %w", jerr)
-		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, fmt.Errorf("image properties: %w", ctxErr)
-		}
-	}
 	if err != nil {
 		return nil, fmt.Errorf("image properties: %w", err)
 	}
 	return FromImageIO(props, fi), nil
-}
-
-// hasMake reports whether ImageIO's properties name the camera's make.
-func hasMake(props map[string]any) bool {
-	tiff, _ := props["{TIFF}"].(map[string]any)
-	s, _ := tiff["Make"].(string)
-	return strings.TrimSpace(s) != ""
 }

@@ -7,7 +7,7 @@
 package volumes
 
 /*
-#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=15.0
+#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=14.0
 #cgo LDFLAGS: -framework Foundation
 #include <stdlib.h>
 #include "volumes.h"

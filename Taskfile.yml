@@ -149,7 +149,7 @@ tasks:
   # is this block; the tasks above belong to the UI track.
   #
   # Every Go command (go, golangci-lint, wails3) runs with the environment
-  # anchored at `tools` (&go-env): arm64 only, deployment target macOS 15.0.
+  # anchored at `tools` (&go-env): arm64 only, deployment target macOS 14.0.
   # CGO_CFLAGS and CGO_LDFLAGS keep Go's default "-O2 -g"; the bare
   # -mmacosx-version-min would build every cgo package unoptimised.
   #
@@ -170,9 +170,9 @@ tasks:
       GOOS: darwin
       GOARCH: arm64
       CGO_ENABLED: '1'
-      MACOSX_DEPLOYMENT_TARGET: '15.0'
-      CGO_CFLAGS: -O2 -g -mmacosx-version-min=15.0
-      CGO_LDFLAGS: -O2 -g -mmacosx-version-min=15.0
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+      CGO_CFLAGS: -O2 -g -mmacosx-version-min=14.0
+      CGO_LDFLAGS: -O2 -g -mmacosx-version-min=14.0
     cmds:
       - go install github.com/wailsapp/wails/v3/cmd/wails3@{{.WAILS_VERSION}}
       - cmd: |

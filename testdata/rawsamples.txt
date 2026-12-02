@@ -2,47 +2,47 @@
 # from raw.pixls.us. Not checked in: `task rawsamples:fetch` downloads them into
 # .tmp/rawsamples/ and checks each SHA-256. Licence as raw.pixls.us lists it.
 # Fields: local name, SHA-256, licence, full-size tier (WxH), first macOS whose ImageIO
-# reads it (macos15, the minimum, for any; a RAF reads everywhere through its header JPEG), URL
+# reads it (macos14, the minimum, for any read by macOS 15, the oldest CI runs), URL
 # The full-size tier (4096 px wide at most) is the widest JPEG the camera embedded,
 # as exiftool lists it, oriented, with two exceptions where ImageIO decides
 # otherwise: dng-pentax-k5.DNG embeds only 640 px, so ImageIO decodes that RAW;
 # arw-sony-a7m4-lossless.ARW keeps the 1616 px preview every Sony embeds, not the
 # 3504 px JPEG its small-size lossless mode also stores in IFD2.
-cr2-canon-350d.CR2 8cbb84e04d93b005fe082da9c954122a612b5281af00aa088d767850f343fd38 CC0-1.0 3456x2304 macos15 https://raw.pixls.us/data/Canon/EOS%20350D/IMG_1707.CR2
-cr2-canon-5d2.CR2 81c5ee6da45c4e22584c5344807ac32e2c9ba82ad274486ba64745ef8dd4f69c CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%205D%20Mark%20II/IMG_0051.CR2
-cr2-canon-5d2-sraw1.CR2 acadf73d760b1f311f18f473b859e262ef3ba1513b3360f02675c38dcadba80b CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%205D%20Mark%20II/09.canon.sraw1.cr2
-cr2-canon-80d.CR2 f9c5404b57248c21e9b269721aa0d721c3b1281c94ebdee3c50bf32db42613a8 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%2080D/IMG_0096.CR2
-cr3-canon-m50.CR3 27a88fdae82516ba136e12c2cc9b934f25dbaaac24d64ab4e5517f8524463594 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%20M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3
-cr3-canon-r.CR3 90bbf397b592f9ce9799477df4affbdf0025578c07eac26f928696b0d40d5121 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%20R/Canon_EOS_R_CRAW_ISO_100_crop_nodual.CR3
-cr3-canon-r5.CR3 a5f4935e0331cc16003c0b1ab6c657272739e82175557aaae576e78a8262511b CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Canon/EOS%20R5/Canon_EOS_R5_CRAW_ISO_100_crop_nodual.CR3
-cr3-canon-r6m2.CR3 b9ff8d98be99bb22effe47c61906dadcb214b0909699cb4fa1ff089b2f889a07 CC0-1.0 3744x2496 macos15 https://raw.pixls.us/data/Canon/EOS%20R6%20Mark%20II/canon-r6m2-img_0347-raw-normal-crop.cr3
-nef-nikon-d700.NEF 0f279ad4a3e92859109ce78440e562a8d25b91b8704a79e1245c8e98d9b27cf1 CC0-1.0 4096x2726 macos15 https://raw.pixls.us/data/Nikon/D700/_GDN0444.NEF
-nef-nikon-d850.NEF e54b5d4f0d5c721a90309741c60754e687750f1b2d366ac2587d870eef121126 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Nikon/D850/Nikon-D850-14bit-compressed.NEF
-nef-nikon-z6ii.NEF 04ad59c3b97609e72a54ad277ab433444b12392b032207ca7244571f60ab2514 CC0-1.0 4096x2725 macos15 https://raw.pixls.us/data/Nikon/Z%206_2/CZP_0302.NEF
+cr2-canon-350d.CR2 8cbb84e04d93b005fe082da9c954122a612b5281af00aa088d767850f343fd38 CC0-1.0 3456x2304 macos14 https://raw.pixls.us/data/Canon/EOS%20350D/IMG_1707.CR2
+cr2-canon-5d2.CR2 81c5ee6da45c4e22584c5344807ac32e2c9ba82ad274486ba64745ef8dd4f69c CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%205D%20Mark%20II/IMG_0051.CR2
+cr2-canon-5d2-sraw1.CR2 acadf73d760b1f311f18f473b859e262ef3ba1513b3360f02675c38dcadba80b CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%205D%20Mark%20II/09.canon.sraw1.cr2
+cr2-canon-80d.CR2 f9c5404b57248c21e9b269721aa0d721c3b1281c94ebdee3c50bf32db42613a8 CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%2080D/IMG_0096.CR2
+cr3-canon-m50.CR3 27a88fdae82516ba136e12c2cc9b934f25dbaaac24d64ab4e5517f8524463594 CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%20M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3
+cr3-canon-r.CR3 90bbf397b592f9ce9799477df4affbdf0025578c07eac26f928696b0d40d5121 CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%20R/Canon_EOS_R_CRAW_ISO_100_crop_nodual.CR3
+cr3-canon-r5.CR3 a5f4935e0331cc16003c0b1ab6c657272739e82175557aaae576e78a8262511b CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Canon/EOS%20R5/Canon_EOS_R5_CRAW_ISO_100_crop_nodual.CR3
+cr3-canon-r6m2.CR3 b9ff8d98be99bb22effe47c61906dadcb214b0909699cb4fa1ff089b2f889a07 CC0-1.0 3744x2496 macos14 https://raw.pixls.us/data/Canon/EOS%20R6%20Mark%20II/canon-r6m2-img_0347-raw-normal-crop.cr3
+nef-nikon-d700.NEF 0f279ad4a3e92859109ce78440e562a8d25b91b8704a79e1245c8e98d9b27cf1 CC0-1.0 4096x2726 macos14 https://raw.pixls.us/data/Nikon/D700/_GDN0444.NEF
+nef-nikon-d850.NEF e54b5d4f0d5c721a90309741c60754e687750f1b2d366ac2587d870eef121126 CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Nikon/D850/Nikon-D850-14bit-compressed.NEF
+nef-nikon-z6ii.NEF 04ad59c3b97609e72a54ad277ab433444b12392b032207ca7244571f60ab2514 CC0-1.0 4096x2725 macos14 https://raw.pixls.us/data/Nikon/Z%206_2/CZP_0302.NEF
 nef-nikon-z9-he.NEF be91bac25573adf7ec6320a542105d87b4fb9c956d7b620ec90d57ac2ae6c3f0 CC0-1.0 4096x2731 macos26 https://raw.pixls.us/data/Nikon/Z%209/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF
-nrw-nikon-p7700.NRW 559aaf6616e092b363e72bb36422c4d1c024da3c0d4ba582126fa16d42e96cb8 CC0-1.0 4000x3000 macos15 https://raw.pixls.us/data/Nikon/Coolpix%20P7700/2021-01-09-112815.NRW
-arw-sony-nex5n.ARW 5074d2a29755fac544cb6cb435153569613f849f1c1dd777cacd6455be046788 CC0-1.0 1616x1080 macos15 https://raw.pixls.us/data/Sony/NEX-5N/DSC02519.ARW
-arw-sony-a7.ARW c242df04d4a0e246130600e102371d4aea2e7eeac35c1e65c4757191dcb7cd33 CC0-1.0 1616x1080 macos15 https://raw.pixls.us/data/Sony/ILCE-7/Sony_-_ILCE-7_-_14bit_uncompressed_(32).arw
-arw-sony-a7m4-lossless.ARW cbbd0930c7d8706dff84c68a2004454266e6fd0d8354f5f76a106b5d776e0223 CC0-1.0 1616x1080 macos15 https://raw.pixls.us/data/Sony/ILCE-7M4/ILCE-7M4_DSC06676_FullFrame-LossLess-Compressed-Small.ARW
-arw-sony-a7r4.ARW 3421b919ee81224d59f78872ee099a021bff0e2a47ae5fbbac385b182ac7241e CC0-1.0 1616x1080 macos15 https://raw.pixls.us/data/Sony/ILCE-7RM4/DSC00396.ARW
-orf-olympus-em5.ORF b2221977cbc6eba0d3b363351072092e5647eaa0d02a5d8432b5d985b29f669f CC0-1.0 3200x2400 macos15 https://raw.pixls.us/data/Olympus/E-M5/P2082705.ORF
-orf-olympus-em1iii.ORF 1e7a256eff14df75055dd7fe7a68aabefb4d8ed475317e80ebf7ff77d5bcfd3f CC0-1.0 3200x2400 macos15 https://raw.pixls.us/data/Olympus/E-M1MarkIII/_3160531.ORF
-orf-omsystem-om1.ORF bf2eef6becc0851e48231617c3e2eac27a2cdb44c75b93035c561d837952c18b CC0-1.0 3200x2400 macos15 https://raw.pixls.us/data/OM%20System/OM-1/OM_Systems_OM1_RAW_Image_20mpx_P1010025.ORF
-rw2-panasonic-gx7.RW2 dc1ccf820d0d18345b716331119e85fb8ca33da0aa5e9b2d49659243d8c1b15b CC-BY-NC-SA-4.0 1920x1920 macos15 https://raw.pixls.us/data/Panasonic/DMC-GX7/RAW_PANASONIC_DMC-GX-7_11.RW2
-rw2-panasonic-gh5.RW2 464b0cfc9c8960d632aba83f8b2f6d021c8e9bece1d18902e3b64eb2f1c6b0cf CC0-1.0 1920x1440 macos15 https://raw.pixls.us/data/Panasonic/DC-GH5/_T012010.RW2
-rw2-panasonic-s5.RW2 3615c85207097180b231f0c89d018eb3f1a71988780612921eb0a05246bca706 CC0-1.0 1920x1280 macos15 https://raw.pixls.us/data/Panasonic/DC-S5/P1047510.RW2
-pef-pentax-k5.PEF 1fefefbccd73ba05c71f49b724e1f52bb343e2ac4f52f3bc93d828f5ee02cf6c CC0-1.0 4096x2713 macos15 https://raw.pixls.us/data/Pentax/K-5/_MAR0544.PEF
-pef-pentax-k1.PEF 068c902e7b38ac31c7c6eca5c55f69ca395ec6aa7170489281b692a893d0fee9 CC0-1.0 4096x2734 macos15 https://raw.pixls.us/data/Pentax/K-1/IMGP8550.PEF
-pef-pentax-k3iii.PEF 29714bc4cc754a81d2ab154a4ecf1eb5fa125d3901b10f3bd88d731c674f69c4 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Pentax/K-3%20Mark%20III/IMGP9854.PEF
-raf-fuji-xpro1.RAF 0b1046c299d9eb222a8f003bd047f2a34f507da0d1704ac32cefbc82f799d121 CC0-1.0 1920x1280 macos15 https://raw.pixls.us/data/Fujifilm/X-Pro1/DSCF2131.RAF
-raf-fuji-xe1.RAF 0fa01fa1a674bcfa40f659225b4e66c5bedf15d2f78407ca1966dc8f38cd0e9f CC0-1.0 1920x1280 macos15 https://raw.pixls.us/data/Fujifilm/X-E1/DSCF6490.RAF
-raf-fuji-xt2.RAF f756ad5be551a8b3e1b503a8a6f7e8e637fba519c0b0f8c79dd58e94b0287602 CC0-1.0 1920x1280 macos15 https://raw.pixls.us/data/Fujifilm/X-T2/20170114_174341_TFW04727.RAF
-raf-fuji-xt3.RAF 95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754 CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Fujifilm/X-T3/AFXT2721.RAF
-raf-fuji-xt5.RAF b77b0352a02c5a9272f5e4ee0bfb9ba270cf7482a727f5ffb91cf1d41a280e2c CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/Fujifilm/X-T5/DSCF4964_70-300.RAF
-raf-fuji-xm5-compressed.RAF 8445f45b1da0342a0ac7ed3e05f99be7a16bc9798d15a67ca4cb3f409e7e94fb CC0-1.0 4096x2731 macos15 https://raw.pixls.us/data/FUJIFILM/X-M5/DSCF0622_-_compressed.RAF
-dng-pentax-k5.DNG 6f6419209340d07d597ccca66dc367d64cff3308ef2694c8f90c6259f3a5c431 CC0-1.0 4096x2713 macos15 https://raw.pixls.us/data/Pentax/K-5/_MAR0543.DNG
-dng-apple-iphone12pro.DNG e91e77a4533ed7cce551d83330676ea5c47dd5e55fb38adda7819366afdbdfc2 CC0-1.0 3024x4032 macos15 https://raw.pixls.us/data/Apple/iPhone%2012%20Pro/IMG_1361.DNG
-dng-dji-fc6310.DNG 6d10b59405200c84d0a7f1e317bfc2ef5a592f042ba3072b7208dc10da611bda CC0-1.0 960x640 macos15 https://raw.pixls.us/data/DJI/FC6310/DJI_0220.DNG
-dng-google-pixel6pro.DNG 3a859e917a91698a3e15ce3b3721a48a1fb1296873e0697d3bf7c2793297200d CC0-1.0 680x512 macos15 https://raw.pixls.us/data/Google/Pixel%206%20Pro/PXL_20220910_093206982.dng
-raf-fuji-xh2-portrait.RAF caeadb2666f6c5d9bbe32fbe692c2079b6a7e028f8514a13173f360656d08507 CC0-1.0 2944x4416 macos15 https://raw.pixls.us/data/Fujifilm/X-H2/Fuji-X-H2-Compressed-Raw.RAF
-arw-sony-a58-portrait.ARW debc7085446d1710eef0abf372b9e651c00249f856d2863f9e08c10b3d4ac426 CC0-1.0 1080x1616 macos15 https://raw.pixls.us/data/Sony/SLT-A58/DSC01523.ARW
+nrw-nikon-p7700.NRW 559aaf6616e092b363e72bb36422c4d1c024da3c0d4ba582126fa16d42e96cb8 CC0-1.0 4000x3000 macos14 https://raw.pixls.us/data/Nikon/Coolpix%20P7700/2021-01-09-112815.NRW
+arw-sony-nex5n.ARW 5074d2a29755fac544cb6cb435153569613f849f1c1dd777cacd6455be046788 CC0-1.0 1616x1080 macos14 https://raw.pixls.us/data/Sony/NEX-5N/DSC02519.ARW
+arw-sony-a7.ARW c242df04d4a0e246130600e102371d4aea2e7eeac35c1e65c4757191dcb7cd33 CC0-1.0 1616x1080 macos14 https://raw.pixls.us/data/Sony/ILCE-7/Sony_-_ILCE-7_-_14bit_uncompressed_(32).arw
+arw-sony-a7m4-lossless.ARW cbbd0930c7d8706dff84c68a2004454266e6fd0d8354f5f76a106b5d776e0223 CC0-1.0 1616x1080 macos14 https://raw.pixls.us/data/Sony/ILCE-7M4/ILCE-7M4_DSC06676_FullFrame-LossLess-Compressed-Small.ARW
+arw-sony-a7r4.ARW 3421b919ee81224d59f78872ee099a021bff0e2a47ae5fbbac385b182ac7241e CC0-1.0 1616x1080 macos14 https://raw.pixls.us/data/Sony/ILCE-7RM4/DSC00396.ARW
+orf-olympus-em5.ORF b2221977cbc6eba0d3b363351072092e5647eaa0d02a5d8432b5d985b29f669f CC0-1.0 3200x2400 macos14 https://raw.pixls.us/data/Olympus/E-M5/P2082705.ORF
+orf-olympus-em1iii.ORF 1e7a256eff14df75055dd7fe7a68aabefb4d8ed475317e80ebf7ff77d5bcfd3f CC0-1.0 3200x2400 macos14 https://raw.pixls.us/data/Olympus/E-M1MarkIII/_3160531.ORF
+orf-omsystem-om1.ORF bf2eef6becc0851e48231617c3e2eac27a2cdb44c75b93035c561d837952c18b CC0-1.0 3200x2400 macos14 https://raw.pixls.us/data/OM%20System/OM-1/OM_Systems_OM1_RAW_Image_20mpx_P1010025.ORF
+rw2-panasonic-gx7.RW2 dc1ccf820d0d18345b716331119e85fb8ca33da0aa5e9b2d49659243d8c1b15b CC-BY-NC-SA-4.0 1920x1920 macos14 https://raw.pixls.us/data/Panasonic/DMC-GX7/RAW_PANASONIC_DMC-GX-7_11.RW2
+rw2-panasonic-gh5.RW2 464b0cfc9c8960d632aba83f8b2f6d021c8e9bece1d18902e3b64eb2f1c6b0cf CC0-1.0 1920x1440 macos14 https://raw.pixls.us/data/Panasonic/DC-GH5/_T012010.RW2
+rw2-panasonic-s5.RW2 3615c85207097180b231f0c89d018eb3f1a71988780612921eb0a05246bca706 CC0-1.0 1920x1280 macos14 https://raw.pixls.us/data/Panasonic/DC-S5/P1047510.RW2
+pef-pentax-k5.PEF 1fefefbccd73ba05c71f49b724e1f52bb343e2ac4f52f3bc93d828f5ee02cf6c CC0-1.0 4096x2713 macos14 https://raw.pixls.us/data/Pentax/K-5/_MAR0544.PEF
+pef-pentax-k1.PEF 068c902e7b38ac31c7c6eca5c55f69ca395ec6aa7170489281b692a893d0fee9 CC0-1.0 4096x2734 macos14 https://raw.pixls.us/data/Pentax/K-1/IMGP8550.PEF
+pef-pentax-k3iii.PEF 29714bc4cc754a81d2ab154a4ecf1eb5fa125d3901b10f3bd88d731c674f69c4 CC0-1.0 4096x2731 macos14 https://raw.pixls.us/data/Pentax/K-3%20Mark%20III/IMGP9854.PEF
+raf-fuji-xpro1.RAF 0b1046c299d9eb222a8f003bd047f2a34f507da0d1704ac32cefbc82f799d121 CC0-1.0 1920x1280 macos14 https://raw.pixls.us/data/Fujifilm/X-Pro1/DSCF2131.RAF
+raf-fuji-xe1.RAF 0fa01fa1a674bcfa40f659225b4e66c5bedf15d2f78407ca1966dc8f38cd0e9f CC0-1.0 1920x1280 macos14 https://raw.pixls.us/data/Fujifilm/X-E1/DSCF6490.RAF
+raf-fuji-xt2.RAF f756ad5be551a8b3e1b503a8a6f7e8e637fba519c0b0f8c79dd58e94b0287602 CC0-1.0 1920x1280 macos26 https://raw.pixls.us/data/Fujifilm/X-T2/20170114_174341_TFW04727.RAF
+raf-fuji-xt3.RAF 95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754 CC0-1.0 4096x2731 macos26 https://raw.pixls.us/data/Fujifilm/X-T3/AFXT2721.RAF
+raf-fuji-xt5.RAF b77b0352a02c5a9272f5e4ee0bfb9ba270cf7482a727f5ffb91cf1d41a280e2c CC0-1.0 4096x2731 macos26 https://raw.pixls.us/data/Fujifilm/X-T5/DSCF4964_70-300.RAF
+raf-fuji-xm5-compressed.RAF 8445f45b1da0342a0ac7ed3e05f99be7a16bc9798d15a67ca4cb3f409e7e94fb CC0-1.0 4096x2731 macos26 https://raw.pixls.us/data/FUJIFILM/X-M5/DSCF0622_-_compressed.RAF
+dng-pentax-k5.DNG 6f6419209340d07d597ccca66dc367d64cff3308ef2694c8f90c6259f3a5c431 CC0-1.0 4096x2713 macos14 https://raw.pixls.us/data/Pentax/K-5/_MAR0543.DNG
+dng-apple-iphone12pro.DNG e91e77a4533ed7cce551d83330676ea5c47dd5e55fb38adda7819366afdbdfc2 CC0-1.0 3024x4032 macos14 https://raw.pixls.us/data/Apple/iPhone%2012%20Pro/IMG_1361.DNG
+dng-dji-fc6310.DNG 6d10b59405200c84d0a7f1e317bfc2ef5a592f042ba3072b7208dc10da611bda CC0-1.0 960x640 macos14 https://raw.pixls.us/data/DJI/FC6310/DJI_0220.DNG
+dng-google-pixel6pro.DNG 3a859e917a91698a3e15ce3b3721a48a1fb1296873e0697d3bf7c2793297200d CC0-1.0 680x512 macos14 https://raw.pixls.us/data/Google/Pixel%206%20Pro/PXL_20220910_093206982.dng
+raf-fuji-xh2-portrait.RAF caeadb2666f6c5d9bbe32fbe692c2079b6a7e028f8514a13173f360656d08507 CC0-1.0 2944x4416 macos26 https://raw.pixls.us/data/Fujifilm/X-H2/Fuji-X-H2-Compressed-Raw.RAF
+arw-sony-a58-portrait.ARW debc7085446d1710eef0abf372b9e651c00249f856d2863f9e08c10b3d4ac426 CC0-1.0 1080x1616 macos14 https://raw.pixls.us/data/Sony/SLT-A58/DSC01523.ARW

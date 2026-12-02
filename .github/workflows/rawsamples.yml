@@ -1,7 +1,7 @@
 # Checks the camera RAW path (ImageIO's embedded preview, metadata) on every
 # macOS the app supports, over the public samples in testdata/rawsamples.txt:
 # which preview ImageIO picks is the operating system's choice, and the
-# deployment target is macOS 15. The samples are downloaded once per list
+# deployment target is macOS 14. The samples are downloaded once per list
 # (task rawsamples:fetch checks each SHA-256) and cached; the app and the Go
 # tests themselves never download anything.
 name: RAW samples
@@ -15,7 +15,6 @@ on:
       - internal/platform/media.go
       - internal/thumb/**
       - internal/meta/**
-      - internal/rafjpeg/**
       - internal/scanner/format.go
       - testdata/rawsamples.txt
       - .github/workflows/rawsamples.yml
@@ -32,8 +31,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple Silicon runners: the deployment target (macOS 15) and the
-        # current release.
+        # Apple Silicon runners. GitHub retired macos-14 (the deployment
+        # target, macOS 14) on 2026-11-02: check that release by hand with
+        # task rawsamples:fetch test:rawsamples on a Mac running it.
         os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     steps:

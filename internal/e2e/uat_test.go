@@ -66,7 +66,6 @@ import (
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/vision"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/volumes"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/workspace"
-	"github.com/volodymyrsmirnov/choix/internal/rafjpeg"
 	"github.com/volodymyrsmirnov/choix/internal/scanner"
 	"github.com/volodymyrsmirnov/choix/internal/store"
 	"github.com/volodymyrsmirnov/choix/internal/thumb"
@@ -1101,13 +1100,6 @@ func (u *uat) checkTier(root, abs, ext string, f fileRow, row tierRow, limit int
 
 	if scanner.IsRaw(abs) {
 		want, err := u.stills.Thumbnail(context.Background(), platform.ImageInput{Path: abs, Embedded: true}, limit, platform.FitWidth)
-		if err != nil && rafjpeg.Is(abs) {
-			// A RAF this macOS cannot read: the engine used the JPEG
-			// behind its header.
-			if jpg, jerr := rafjpeg.Embedded(abs); jerr == nil {
-				want, err = u.stills.Thumbnail(context.Background(), platform.ImageInput{Data: jpg}, limit, platform.FitWidth)
-			}
-		}
 		switch {
 		case err != nil:
 			return "ImageIO cannot make the tier again: " + u.red.errText(err)

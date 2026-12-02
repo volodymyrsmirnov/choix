@@ -60,8 +60,7 @@ func TestRawSamples(t *testing.T) {
 			if need := want[e.Name()].minMacOS; macOS < need {
 				t.Skipf("needs macOS %d (this is %d): ImageIO here cannot read it", need, macOS)
 			}
-			// The metadata the app stores, through the app's reader (with
-			// its RAF fallback).
+			// The metadata the app stores, through the app's reader.
 			rec, err := (&meta.NativeReader{Stills: stills}).Read(ctx, path)
 			if err != nil {
 				t.Fatalf("metadata: %v", err)

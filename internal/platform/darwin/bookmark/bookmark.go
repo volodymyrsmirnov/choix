@@ -9,7 +9,7 @@
 package bookmark
 
 /*
-#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=15.0
+#cgo CFLAGS: -x objective-c -fobjc-arc -mmacosx-version-min=14.0
 #cgo LDFLAGS: -framework Foundation -framework CoreFoundation
 #include <stdlib.h>
 #include "bookmark.h"

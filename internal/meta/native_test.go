@@ -415,91 +415,14 @@ func TestBackfillDeviceKey_OnNativeRow(t *testing.T) {
 	}
 }
 
-// A RAF whose container this macOS cannot read (no make in its properties)
-// is read from the JPEG behind its header, as 2.3 read every RAF: the same
-// device key.
-func TestNativeReader_UnreadableRAFReadsItsEmbeddedJPEG(t *testing.T) {
-	embedded := platformtest.MakeJPEG(t, 160, 107)
-	path := platformtest.MakeRAF(t, embedded)
-	for name, stills := range map[string]*platformtest.Stills{
-		"no make": {Props: map[string]map[string]any{
-			path: {"PixelWidth": 0},
-			"":   loadDict(t, "imageio", "fuji_raf_jpeg.json"),
-		}},
-		"error": {
-			Props: map[string]map[string]any{"": loadDict(t, "imageio", "fuji_raf_jpeg.json")},
-			Fail:  map[string]error{path: errors.New("cannot read")},
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			m, _ := readParse(t, &NativeReader{Stills: stills, Video: &platformtest.Video{}}, path)
-			calls := stills.Calls()
-			if len(calls) != 2 || calls[0].Path != path || !bytes.Equal(calls[1].Data, embedded) {
-				t.Fatalf("Properties calls = %+v; want the path, then the embedded JPEG", calls)
-			}
-			if got, want := DeviceKey(m), fujiDeviceKey(t); got != want {
-				t.Errorf("DeviceKey = %q, want %q", got, want)
-			}
-		})
+// A RAW this macOS's ImageIO cannot read fails: there is no other reader.
+func TestNativeReader_UnreadableRAWFails(t *testing.T) {
+	path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 160, 107))
+	s := &platformtest.Stills{Fail: map[string]error{path: errors.New("cannot read")}}
+	if _, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(context.Background(), path); err == nil {
+		t.Fatal("Read: want an error")
 	}
-}
-
-// cancellingStills answers the first Properties call with properties
-// without a make, then cancels ctx during the second (the RAF fallback's).
-type cancellingStills struct {
-	platformtest.Stills
-	cancel context.CancelFunc
-	calls  int
-}
-
-func (c *cancellingStills) Properties(ctx context.Context, in platform.ImageInput) (map[string]any, error) {
-	c.calls++
-	if c.calls == 1 {
-		return map[string]any{"PixelWidth": 0}, nil
+	if n := len(s.Calls()); n != 1 {
+		t.Fatalf("Properties calls = %d; want 1", n)
 	}
-	c.cancel()
-	return nil, ctx.Err()
-}
-
-// A cancellation during the RAF fallback is returned, never a record
-// without the camera.
-func TestNativeReader_RAFFallbackCancelled(t *testing.T) {
-	path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 64, 43))
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s := &cancellingStills{cancel: cancel}
-	if _, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(ctx, path); !errors.Is(err, context.Canceled) {
-		t.Fatalf("Read = %v, want context.Canceled", err)
-	}
-	if s.calls != 2 {
-		t.Fatalf("Properties calls = %d; want 2", s.calls)
-	}
-}
-
-// A RAF that names no camera, whose header JPEG cannot be read either, is
-// a failure (retried after an upgrade), never a record of an unknown
-// camera; an I/O error reading the header (here: x.raf is a directory) is
-// returned as it is.
-func TestNativeReader_RAFFallbackErrors(t *testing.T) {
-	t.Run("JPEG unreadable", func(t *testing.T) {
-		path := platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 64, 43))
-		s := &platformtest.Stills{
-			Props: map[string]map[string]any{path: {"PixelWidth": 0}},
-			Fail:  map[string]error{"": errors.New("cannot read the JPEG")},
-		}
-		if _, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(context.Background(), path); err == nil {
-			t.Fatal("Read: want an error")
-		}
-	})
-	t.Run("I/O error", func(t *testing.T) {
-		dir := filepath.Join(t.TempDir(), "x.raf")
-		if err := os.Mkdir(dir, 0o755); err != nil { //nolint:gosec // test dir
-			t.Fatal(err)
-		}
-		s := &platformtest.Stills{Props: map[string]map[string]any{dir: {"PixelWidth": 0}}}
-		_, err := (&NativeReader{Stills: s, Video: &platformtest.Video{}}).Read(context.Background(), dir)
-		if err == nil || !strings.Contains(err.Error(), "embedded JPEG") {
-			t.Fatalf("Read = %v; want the header read's error", err)
-		}
-	})
 }
