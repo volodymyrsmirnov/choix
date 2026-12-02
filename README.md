@@ -53,14 +53,26 @@ for Lightroom, Luminar Neo or any other editor.
 | Videos | **MOV**, **MP4**, **M4V** |
 
 RAW files open as fast as JPEGs: Choix shows the largest preview your camera
-stores inside each RAW, through Apple's own RAW support, and decodes the RAW
-itself only for a file that has no usable preview. Every format is checked against
-public sample files from several generations of each maker's cameras
-(`task rawsamples:fetch`, `task test:rawsamples`) on macOS 15, 26 and 27. RAW
-support comes from macOS: a RAW from a camera newer than your macOS may not open
-until macOS supports it. On macOS 14 and 15 that includes RAFs from recent Fujifilm
-cameras (X-T2 and later), which macOS 26 reads. Shooting RAW+JPEG? Both
-files appear, normally side by side in the same group; pick whichever you want copied.
+stores inside each RAW and decodes the RAW itself only for a file that has no
+usable preview. Shooting RAW+JPEG? Both files appear, normally side by side in
+the same group; pick whichever you want copied.
+
+### RAW compatibility
+
+Choix uses the RAW decoding capabilities provided by macOS through ImageIO. It
+does not bundle a separate third-party RAW decoding engine.
+
+As a result, RAW compatibility can vary with the camera model, the exact file
+variant and the macOS version. A newer macOS release can add or change system
+decoder support without a Choix update, while an old or unusual RAW variant can
+still be unavailable even though its filename extension is recognized. For
+example, macOS 15 does not read RAFs from recent Fujifilm cameras (X-T2 and
+later), nor is macOS 14 expected to; macOS 26 does. A RAW that fails is tried again after you update macOS or
+Choix.
+
+Every format is checked against public sample files from several generations of
+each maker's cameras (`task rawsamples:fetch`, `task test:rawsamples`) on macOS
+15, 26 and 27.
 
 ![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)
 
@@ -68,8 +80,9 @@ files appear, normally side by side in the same group; pick whichever you want c
 
 ## Install
 
-Choix needs macOS 14 or later on a Mac with Apple Silicon. There is no Intel
-build. It is free.
+Choix requires macOS 14.0 or later on a Mac with Apple Silicon. Compatibility
+is verified on macOS 15 and later; macOS 14 is currently not part of the active
+test matrix. There is no Intel build. It is free.
 
 - **Mac App Store**: [Choix: Photo Culling](https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12).
   Updates come through the App Store.

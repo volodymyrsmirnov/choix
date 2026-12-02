@@ -57,7 +57,7 @@ FORMATS
 • Camera RAW from every major maker, using the preview the camera embeds: Canon (CR2, CR3), Nikon (NEF, NRW), Sony (ARW), Fujifilm (RAF), Olympus and OM System (ORF), Panasonic (RW2), Pentax (PEF) and DNG from any camera or phone.
 • HEIC, JPEG, TIFF and PNG photos.
 • MOV, MP4 and M4V videos.
-RAW support comes from macOS: a RAW from a camera, or a capture mode, newer than your macOS may not open until macOS supports it. On macOS 14 and 15 that includes RAFs from recent Fujifilm cameras, which macOS 26 reads.
+RAW support comes from macOS: a RAW from a camera, or a capture mode, newer than your macOS may not open until macOS supports it. On macOS 14 and 15 that can include RAFs from recent Fujifilm cameras, which macOS 26 reads.
 
 PRIVATE BY DESIGN
 • Nothing leaves your Mac. Choix makes no network requests, needs no account and collects no data.
