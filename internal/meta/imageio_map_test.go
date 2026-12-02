@@ -217,3 +217,34 @@ func TestFromImageIO_OmitsEmptyValues(t *testing.T) {
 		t.Error("record has no File:FileModifyDate")
 	}
 }
+
+// Canon's CR3 has no ISOSpeedRatings: ImageIO reports the ISO as {Exif}
+// ISOSpeed. ISOSpeedRatings wins when both are present.
+func TestFromImageIO_ISOSpeedFallback(t *testing.T) {
+	cases := []struct {
+		name string
+		exif map[string]any
+		want int
+	}{
+		{"CR3: ISOSpeed only", map[string]any{"ISOSpeed": 100}, 100},
+		{"ISOSpeedRatings wins", map[string]any{"ISOSpeedRatings": []any{200}, "ISOSpeed": 100}, 200},
+		{"empty ratings fall back", map[string]any{"ISOSpeedRatings": []any{}, "ISOSpeed": 400}, 400},
+		{"neither", map[string]any{}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := FromImageIO(map[string]any{"{Exif}": tc.exif}, FileInfo{Name: "IMG_0001.CR3", ModTime: fixedTime})
+			out, err := json.Marshal([]map[string]any{rec})
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := Parse(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.ISO != tc.want {
+				t.Errorf("ISO = %d, want %d", m.ISO, tc.want)
+			}
+		})
+	}
+}

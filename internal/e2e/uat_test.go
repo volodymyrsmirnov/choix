@@ -66,7 +66,6 @@ import (
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/vision"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/volumes"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/workspace"
-	"github.com/volodymyrsmirnov/choix/internal/rawpreview"
 	"github.com/volodymyrsmirnov/choix/internal/scanner"
 	"github.com/volodymyrsmirnov/choix/internal/store"
 	"github.com/volodymyrsmirnov/choix/internal/thumb"
@@ -132,7 +131,8 @@ func mediaFiles(root string, skip []string) ([]string, error) {
 			}
 			return nil
 		}
-		if _, ok := scanner.DetectFromExt(d.Name()); ok && !underAny(rel, skip) {
+		// AppleDouble files ("._" + name) are skipped, as the scanner does.
+		if _, ok := scanner.DetectFromExt(d.Name()); ok && !strings.HasPrefix(d.Name(), "._") && !underAny(rel, skip) {
 			out = append(out, rel)
 		}
 		return nil
@@ -1076,10 +1076,9 @@ func (u *uat) checkFiles(label, root string) checkResult {
 
 // checkTier checks one cached tier of a photo against the sizing rule of
 // its source kind, and returns what is wrong ("" when nothing is); the text
-// holds only numbers. A RAW still (RAF, DNG) is made from its embedded JPEG:
-// its width is expectedRawWidth of that JPEG (embeddedPreview). Any other
-// still, or a RAW without an embedded JPEG (the engine's last-resort
-// decode): long side limit, or the source's when smaller.
+// holds only numbers. A camera RAW's tier is ImageIO's embedded preview,
+// width at most limit: the same request must give the same size. Any other
+// still: long side limit, or the source's when smaller.
 func (u *uat) checkTier(root, abs, ext string, f fileRow, row tierRow, limit int) string {
 	cache := filepath.Join(root, filepath.FromSlash(row.rel))
 	fh, err := os.Open(cache) //nolint:gosec // a cache file of the clone
@@ -1099,17 +1098,17 @@ func (u *uat) checkTier(root, abs, ext string, f fileRow, row tierRow, limit int
 		return fmt.Sprintf("row height %d, file height %d", row.height.Int64, h)
 	}
 
-	if ext == ".raf" || ext == ".dng" {
-		ew, eh, orient, err := u.embeddedPreview(abs)
+	if scanner.IsRaw(abs) {
+		want, err := u.stills.Thumbnail(context.Background(), platform.ImageInput{Path: abs, Embedded: true}, limit, platform.FitWidth)
 		switch {
-		case err == nil:
-			if want := expectedRawWidth(ew, eh, orient, limit); w != want {
-				return fmt.Sprintf("width %d; want %d (embedded JPEG %d by %d, orientation %d)", w, want, ew, eh, orient)
-			}
-			return ""
-		case !errors.Is(err, rawpreview.ErrNoPreview):
-			return "the embedded JPEG cannot be read: " + u.red.errText(err)
+		case err != nil:
+			return "ImageIO cannot make the tier again: " + u.red.errText(err)
+		case w > limit:
+			return fmt.Sprintf("width %d above %d", w, limit)
+		case w != want.Width || h != want.Height:
+			return fmt.Sprintf("%d by %d; ImageIO's embedded preview gives %d by %d", w, h, want.Width, want.Height)
 		}
+		return ""
 	}
 
 	long := max(w, h)
@@ -1135,39 +1134,6 @@ func (u *uat) checkTier(root, abs, ext string, f fileRow, row tierRow, limit int
 		return fmt.Sprintf("long side %d; want %d (source %d)", long, want, srcLong)
 	}
 	return ""
-}
-
-// embeddedPreview returns the stored size and the orientation of the
-// embedded JPEG the engine makes a RAW's tiers from — the widest candidate
-// that decodes (rawpreview.Embedded with rawpreview.Usable, through the same
-// ImageIO reader) — read through ImageIO's properties. The orientation is
-// the candidate's own override (DNG's IFD0) when it is 1–8, else the JPEG's
-// own tag, else 1. The file is only read.
-func (u *uat) embeddedPreview(abs string) (w, h, orientation int, err error) {
-	ctx := context.Background()
-	usable := rawpreview.Usable(ctx, u.stills)
-	_, err = rawpreview.Embedded(abs, func(p rawpreview.Preview) error {
-		if err := usable(p); err != nil {
-			return err
-		}
-		props, err := u.stills.Properties(ctx, platform.ImageInput{Data: p.JPEG})
-		if err != nil {
-			return err
-		}
-		w, h = propInt(props, "PixelWidth"), propInt(props, "PixelHeight")
-		if w <= 0 || h <= 0 {
-			w, h = p.Width, p.Height
-		}
-		orientation = p.Orientation
-		if orientation < 1 || orientation > 8 {
-			orientation = propInt(props, "Orientation")
-		}
-		if orientation < 1 || orientation > 8 {
-			orientation = 1
-		}
-		return nil
-	})
-	return w, h, orientation, err
 }
 
 // propInt reads a whole number from a JSON-shaped property dictionary.

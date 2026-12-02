@@ -370,3 +370,77 @@ func TestEntryPoints_CatchObjCException(t *testing.T) {
 		t.Fatalf("err = %v, want one naming ChoixTestException", err)
 	}
 }
+
+// withExifThumbnail returns main with an APP1 Exif segment inserted after
+// SOI whose IFD1 holds thumb as the JPEG thumbnail: an image whose embedded
+// preview differs from its own pixels, as a RAW's does.
+func withExifThumbnail(t *testing.T, main, thumb []byte) []byte {
+	t.Helper()
+	bo := binary.BigEndian
+	var tiff bytes.Buffer
+	tiff.WriteString("MM\x00*")
+	_ = binary.Write(&tiff, bo, uint32(8))  // IFD0
+	_ = binary.Write(&tiff, bo, uint16(0))  // IFD0: no entries
+	_ = binary.Write(&tiff, bo, uint32(14)) // → IFD1
+	thumbOff := uint32(14 + 2 + 2*12 + 4)
+	_ = binary.Write(&tiff, bo, uint16(2))
+	for _, e := range [][3]uint32{{0x0201, 4, thumbOff}, {0x0202, 4, uint32(len(thumb))}} {
+		_ = binary.Write(&tiff, bo, uint16(e[0]))
+		_ = binary.Write(&tiff, bo, uint16(e[1]))
+		_ = binary.Write(&tiff, bo, uint32(1))
+		_ = binary.Write(&tiff, bo, e[2])
+	}
+	_ = binary.Write(&tiff, bo, uint32(0))
+	tiff.Write(thumb)
+	payload := append([]byte("Exif\x00\x00"), tiff.Bytes()...)
+	if len(payload)+2 > 0xFFFF {
+		t.Fatalf("exif thumbnail too large: %d bytes", len(payload))
+	}
+	out := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(payload) + 2) >> 8), byte(len(payload) + 2)}
+	out = append(out, payload...)
+	return append(out, main[2:]...)
+}
+
+// Embedded asks for the image's own preview: ImageIO returns the embedded
+// thumbnail instead of decoding the image. Without it every pixel is
+// decoded. A RAW's embedded preview is found the same way.
+func TestThumbnail_EmbeddedUsesThePreview(t *testing.T) {
+	data := withExifThumbnail(t, platformtest.MakeJPEG(t, 1200, 800), platformtest.MakeJPEG(t, 300, 200))
+	path := filepath.Join(t.TempDir(), "preview.jpg")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: path, Embedded: true}, 1000, platform.FitWidth), 300, 200)
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: path}, 1000, platform.FitWidth), 1000, 667)
+	// Below the preview's own size the preview is scaled down.
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: path, Embedded: true}, 150, platform.FitWidth), 150, 100)
+}
+
+// On a DNG ImageIO opens, Embedded returns the camera's preview (here
+// 320×240) instead of decoding the 480×360 raw image, with the file's
+// orientation applied; without it the raw image is decoded.
+func TestThumbnail_EmbeddedDNGPreview(t *testing.T) {
+	dng := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 240, RawWidth: 480, RawHeight: 360})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 1600, platform.FitWidth), 320, 240)
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 256, platform.FitWidth), 256, 192)
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng}, 1600, platform.FitWidth), 480, 360)
+
+	rotated := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 240, RawWidth: 480, RawHeight: 360, Orientation: 6})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: rotated, Embedded: true}, 1600, platform.FitWidth), 240, 320)
+
+	props := mustProperties(t, platform.ImageInput{Path: dng})
+	if tiff, _ := props["{TIFF}"].(map[string]any); tiff["Make"] != "TESTCAM" || tiff["Model"] != "N1" {
+		t.Fatalf("{TIFF} = %v; want Make TESTCAM, Model N1", props["{TIFF}"])
+	}
+}
+
+// A preview whose aspect differs from the RAW's (a 16:9 crop of a 4:3
+// sensor), shown in portrait, still reaches the width limit: the size hint
+// computed from the RAW's shape is too small for it, and one more request
+// with the preview's own shape fixes that.
+func TestThumbnail_EmbeddedCroppedPortraitPreviewReachesTheWidth(t *testing.T) {
+	dng := platformtest.MakeNativeDNG(t, platformtest.NativeDNG{Width: 320, Height: 180, RawWidth: 400, RawHeight: 300, Orientation: 6})
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 160, platform.FitWidth), 160, 284)
+	// Wider than the preview: the whole preview, never the RAW.
+	checkSize(t, mustThumbnail(t, platform.ImageInput{Path: dng, Embedded: true}, 1600, platform.FitWidth), 180, 320)
+}

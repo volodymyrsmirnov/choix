@@ -152,9 +152,13 @@ func (stills) Thumbnail(ctx context.Context, in platform.ImageInput, limit int, 
 		fitWidth = 1
 	}
 	o := orientation(in)
+	embedded := C.int(0)
+	if in.Embedded {
+		embedded = 1
+	}
 	return platform.Detach(ctx, func() (platform.Image, error) {
 		res, err := src.call(func(path *C.char, data unsafe.Pointer, n C.size_t) C.ChoixImageIOResult {
-			return C.choix_imageio_thumbnail(path, data, n, C.int(limit), fitWidth, o)
+			return C.choix_imageio_thumbnail(path, data, n, C.int(limit), fitWidth, o, embedded)
 		})
 		if err != nil {
 			return platform.Image{}, err

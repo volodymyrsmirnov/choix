@@ -88,9 +88,14 @@ func FromImageIO(props map[string]any, fi FileInfo) map[string]any {
 			break
 		}
 	}
+	// ISO: the first ISOSpeedRatings; Canon's CR3 has none and carries it
+	// as ISOSpeed (ImageIO's name for the EXIF tag exiftool also calls
+	// ISOSpeed).
 	exif, _ := props["{Exif}"].(map[string]any)
 	if v, ok := firstElement(exif["ISOSpeedRatings"]); ok {
 		rec["EXIF:ISO"] = v
+	} else if v, ok := present(exif["ISOSpeed"]); ok {
+		rec["EXIF:ISOSpeed"] = v
 	}
 	return rec
 }

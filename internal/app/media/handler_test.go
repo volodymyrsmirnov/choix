@@ -700,8 +700,8 @@ func TestFull_RAFTranscodesByWidth(t *testing.T) {
 		t.Errorf("transcode = %dx%d, %v; want 4096 wide", cfg.Width, cfg.Height, err)
 	}
 	calls := h.stills.Calls()
-	if len(calls) != 1 || calls[0].Limit != thumb.WidthFullJPEG || calls[0].Fit != platform.FitWidth || calls[0].Data == nil {
-		t.Fatalf("Stills calls = %+v; want one (4096, FitWidth) on the embedded JPEG", calls)
+	if len(calls) != 1 || calls[0].Limit != thumb.WidthFullJPEG || calls[0].Fit != platform.FitWidth || !calls[0].Embedded || calls[0].Path == "" {
+		t.Fatalf("Stills calls = %+v; want one (4096, FitWidth) on the RAF's embedded preview", calls)
 	}
 }
 

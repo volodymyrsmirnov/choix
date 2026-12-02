@@ -10,10 +10,16 @@ var ErrNoVideoTrack = errors.New("platform: no video track")
 
 // ImageInput is the source of a still: exactly one of Path and Data is set.
 // Orientation 1–8 overrides the source's own orientation tag; 0 keeps it.
+//
+// Embedded makes Thumbnail use the image's embedded preview when it has one
+// (for a camera RAW, the JPEG the camera stored) and decode the image only
+// when it has none. It is for RAW files: a JPEG's or HEIC's embedded
+// preview is a small EXIF thumbnail. Properties ignores it.
 type ImageInput struct {
 	Path        string
 	Data        []byte
 	Orientation int
+	Embedded    bool
 }
 
 // Image is an encoded JPEG and its pixel size.

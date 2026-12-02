@@ -6,7 +6,7 @@
 
 <p align="center">
   Pick the best shots from a pile of near-identical photos, fast.<br>
-  A photo culling app for macOS on Apple Silicon.
+  A photo culling app for macOS on Apple Silicon, for RAW from every major camera, JPEG, HEIC and video.
 </p>
 
 <p align="center">
@@ -36,11 +36,43 @@ for Lightroom, Luminar Neo or any other editor.
   request. The grouping and the quality rating run on your Mac.
 - **Built for the keyboard.** Arrow keys to move, Space and X to decide,
   C to compare two shots, Z to zoom in on the details.
-- **Works with what your camera makes:** RAW (RAF, DNG), HEIC, JPEG, TIFF and
-  PNG photos, and MOV, MP4 and M4V videos.
+- **Works with what your camera makes:** RAW files from Canon, Nikon, Sony,
+  Fujifilm, Olympus/OM System, Panasonic and Pentax, DNG from any camera or
+  phone, HEIC, JPEG, TIFF and PNG photos, and MOV, MP4 and M4V videos, all in
+  one folder. See [Supported files](#supported-files).
 
 > Walk in with a 2 000-photo trip dump, walk out an hour later with a
 > `picks/` folder ready to edit.
+
+## Supported files
+
+| Kind | Formats |
+|---|---|
+| Camera RAW | Canon **CR2**, **CR3** · Nikon **NEF**, **NRW** · Sony **ARW** · Fujifilm **RAF** · Olympus and OM System **ORF** · Panasonic **RW2** · Pentax **PEF** · **DNG** from any camera, drone or phone (iPhone ProRAW included) |
+| Photos | **HEIC**/HEIF, **JPEG**, **TIFF**, **PNG** |
+| Videos | **MOV**, **MP4**, **M4V** |
+
+RAW files open as fast as JPEGs: Choix shows the largest preview your camera
+stores inside each RAW and decodes the RAW itself only for a file that has no
+usable preview. Shooting RAW+JPEG? Both files appear, normally side by side in
+the same group; pick whichever you want copied.
+
+### RAW compatibility
+
+Choix uses the RAW decoding capabilities provided by macOS through ImageIO. It
+does not bundle a separate third-party RAW decoding engine.
+
+As a result, RAW compatibility can vary with the camera model, the exact file
+variant and the macOS version. A newer macOS release can add or change system
+decoder support without a Choix update, while an old or unusual RAW variant can
+still be unavailable even though its filename extension is recognized. For
+example, macOS 15 does not read RAFs from recent Fujifilm cameras (X-T2 and
+later), nor is macOS 14 expected to; macOS 26 does. A RAW that fails is tried again after you update macOS or
+Choix.
+
+Every format is checked against public sample files from several generations of
+each maker's cameras (`task rawsamples:fetch`, `task test:rawsamples`) on macOS
+15, 26 and 27.
 
 ![A folder: similar shots grouped together, with each group's picks and quality ratings](docs/screenshots/folder.webp)
 
@@ -48,8 +80,9 @@ for Lightroom, Luminar Neo or any other editor.
 
 ## Install
 
-Choix needs macOS 14 or later on a Mac with Apple Silicon. There is no Intel
-build. It is free.
+Choix requires macOS 14.0 or later on a Mac with Apple Silicon. Compatibility
+is verified on macOS 15 and later; macOS 14 is currently not part of the active
+test matrix. There is no Intel build. It is free.
 
 - **Mac App Store**: [Choix: Photo Culling](https://apps.apple.com/us/app/choix-photo-culling/id6834296727?mt=12).
   Updates come through the App Store.
@@ -116,8 +149,8 @@ discover → metadata → thumb → analyze → cluster
 2. **metadata** — reads EXIF and video metadata through Apple's ImageIO and
    AVFoundation, and derives the device (make, model and serial number) and
    capture time.
-3. **thumb** — makes 256 px (grid) and 1600 px (Focus) JPEGs. RAW files (RAF,
-   DNG) use the JPEG preview embedded by the camera; videos get five keyframes.
+3. **thumb** — makes 256 px (grid) and 1600 px (Focus) JPEGs. RAW files use
+   the JPEG preview embedded by the camera; videos get five keyframes.
 4. **analyze** — computes an image feature print per file with Apple's Vision
    framework, on the device, from the 1600 px preview, or from the 256 px
    thumbnail of a file that has no preview (when visual grouping is on).
@@ -127,7 +160,7 @@ discover → metadata → thumb → analyze → cluster
    Picks survive re-clustering untouched.
 
 The quality rating runs after that, in the same background job.
-Supported files: RAF, DNG, HEIC, JPEG, TIFF and PNG photos; MOV, MP4 and M4V videos.
+See [Supported files](#supported-files) for every format.
 Choix runs no external tools: the exiftool, ffmpeg and sips dependencies of 1.x
 are gone, replaced by Apple frameworks inside the app.
 

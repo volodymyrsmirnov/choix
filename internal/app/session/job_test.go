@@ -349,11 +349,8 @@ func TestJob_HostileContentCompletes(t *testing.T) {
 	id, root := h.folder(t, "a #1?b%41")
 	jobTestWriteShots(t, stills, root, 64, 48, time.Second, "good.jpg")
 
-	dng, err := os.ReadFile(platformtest.MakeDNG(t, platformtest.DNGOptions{RawStrip: make([]byte, 64)}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "nopreview.dng"), dng, 0o644); err != nil { //nolint:gosec // test file
+	// A DNG with no image in it at all: nothing can read it.
+	if err := os.WriteFile(filepath.Join(root, "nopreview.dng"), make([]byte, 64), 0o644); err != nil { //nolint:gosec // test file
 		t.Fatal(err)
 	}
 	// The picks directory is a symlink to a folder outside, holding a photo.
@@ -1856,5 +1853,49 @@ func TestJob_CancelledBeforeStartIsStopped(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(root, ".choix")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a cancelled job opened the folder: %v", err)
+	}
+}
+
+// A full job's walk retries the folder's failed camera RAWs once per
+// environment: a RAF left failed (here by hand) goes through the stages
+// again and the folder is stamped with the environment, so a second job
+// leaves a RAW that still fails alone.
+func TestJob_FullJobRetriesFailedRAWOnce(t *testing.T) {
+	stills := &platformtest.Stills{ReadPaths: true, Props: map[string]map[string]any{}}
+	h := newJobTestHarness(t, sessionTestOptions{stills: stills})
+	id, root := h.folder(t, "raw")
+	jobTestWriteShots(t, stills, root, 64, 48, time.Second, "good.jpg")
+	raf, err := os.ReadFile(platformtest.MakeRAF(t, platformtest.MakeJPEG(t, 64, 48)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "DSCF0001.RAF"), raf, 0o644); err != nil { //nolint:gosec // test file
+		t.Fatal(err)
+	}
+	if o, msg := h.run(context.Background(), h.job(nil), id, JobFull); o != Done {
+		t.Fatalf("first Run = %v %q; want Done", o, msg)
+	}
+	// As if an older macOS had failed it, before this environment's stamp.
+	s, release := h.acquire(t, id)
+	if _, err := s.Store.DB().ExecContext(context.Background(),
+		`UPDATE files SET scan_status = 'failed', error = 'ImageIO made no thumbnail' WHERE path = 'DSCF0001.RAF'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.KV().Delete(rawRetryKey); err != nil {
+		t.Fatal(err)
+	}
+	release()
+
+	if o, msg := h.run(context.Background(), h.job(nil), id, JobFull); o != Done {
+		t.Fatalf("second Run = %v %q; want Done", o, msg)
+	}
+	if r := h.rows(t, id)["DSCF0001.RAF"]; r.status == "failed" {
+		t.Fatalf("DSCF0001.RAF = %+v; want it retried", r)
+	}
+	s, release = h.acquire(t, id)
+	env, err := s.Store.KV().Get(rawRetryKey)
+	release()
+	if err != nil || env != rawRetryEnv() {
+		t.Fatalf("%s = %q, %v; want %q", rawRetryKey, env, err, rawRetryEnv())
 	}
 }

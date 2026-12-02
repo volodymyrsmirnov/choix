@@ -551,6 +551,29 @@ tasks:
     cmds:
       - go test -tags smoke {{.CLI_ARGS}} ./internal/e2e/
 
+  rawsamples:fetch:
+    desc: 'Download the public camera RAW samples listed in testdata/rawsamples.txt into .tmp/rawsamples/ and check their SHA-256 (for developers and the RAW samples workflow; the app and task test never download anything)'
+    cmds:
+      - cmd: |
+          set -eu
+          [ -s testdata/rawsamples.txt ] || { echo "testdata/rawsamples.txt is missing" >&2; exit 1; }
+          mkdir -p .tmp/rawsamples
+          grep -v '^#' testdata/rawsamples.txt | while read -r name sum licence _ _ url; do
+            out=".tmp/rawsamples/$name"
+            if [ -f "$out" ] && echo "$sum  $out" | shasum -a 256 -c --status; then continue; fi
+            echo "fetch $name ($licence)"
+            curl -fsSL --retry 3 -o "$out.part" "$url"
+            echo "$sum  $out.part" | shasum -a 256 -c --status || { rm -f "$out.part"; echo "$name: checksum mismatch" >&2; exit 1; }
+            mv "$out.part" "$out"
+          done
+
+  test:rawsamples:
+    desc: 'Check every camera RAW in .tmp/rawsamples/ through the real ImageIO (run task rawsamples:fetch first)'
+    deps: [frontend:bootstrap]
+    env: *go-env
+    cmds:
+      - CHOIX_RAW_SAMPLES="$PWD/.tmp/rawsamples" go test -count=1 -run TestRawSamples -v {{.CLI_ARGS}} ./internal/thumb/
+
   test:e2e:
     desc: 'End-to-end specs (frontend/e2e): the binding-level api project and the ui project on the real app, against the server build on 127.0.0.1:8090/8091 (needs Playwright Chromium: cd frontend && bunx playwright install chromium; playwright flags after --)'
     deps: [frontend:bootstrap]

@@ -84,6 +84,22 @@ func TestScannerWalkDiscoversMediaAndSkipsNonMedia(t *testing.T) {
 	}
 }
 
+// An AppleDouble file ("._" + name, written beside every file on a FAT or
+// exFAT card) is never taken for the picture it shadows.
+func TestScannerWalkSkipsAppleDoubleFiles(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, root, "DCIM/DSC00001.ARW", []byte("arw"))
+	mustWrite(t, root, "DCIM/._DSC00001.ARW", []byte("appledouble"))
+	mustWrite(t, root, "DCIM/._IMG_0001.JPG", []byte("appledouble"))
+	s := newScannerStore(t)
+	if err := New(root, s).Walk(context.Background()); err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	if got := listPaths(t, s); len(got) != 1 || got[0] != filepath.Join("DCIM", "DSC00001.ARW") {
+		t.Fatalf("paths = %v; want only the ARW", got)
+	}
+}
+
 func TestScannerWalkSkipsHiddenAndConventionalDirs(t *testing.T) {
 	root := t.TempDir()
 	mustWrite(t, root, "keep.jpg", []byte("a"))

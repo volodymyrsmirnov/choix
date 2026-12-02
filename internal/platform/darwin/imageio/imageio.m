@@ -207,17 +207,41 @@ static long dictLong(CFDictionaryRef dict, CFStringRef key) {
 // or the source's own long side when the source is no wider than limit.
 // ImageIO's own rounding (it may decode at a reduced DCT scale first) can
 // still leave the bounded side a pixel over limit; boundedSize catches that.
-static long maxPixelSize(long w, long h, int o, long limit, int fitWidth) {
+//
+// With embedded, w×h is the RAW's size, not its preview's, and the result
+// is not capped at the RAW's long side: on a small DNG fixture
+// (MakeNativeDNG), asked for the source's full size, ImageIO decoded the RAW
+// instead of using its smaller preview. ImageIO never scales a thumbnail up,
+// so a larger bound is harmless. A RAW whose
+// size ImageIO does not report (a camera model newer than this macOS) gets
+// a long-side bound four times the width limit, so that a portrait preview
+// still reaches the width; boundedSize then brings it to the limit.
+static long maxPixelSize(long w, long h, int o, long limit, int fitWidth, int embedded) {
+	if (fitWidth && embedded && (w <= 0 || h <= 0)) {
+		return 4 * limit;
+	}
 	if (!fitWidth || w <= 0 || h <= 0) {
 		return limit;
 	}
 	long width = (o >= 5) ? h : w;
 	long longSide = MAX(w, h);
-	if (limit >= width) {
+	if (limit >= width && !embedded) {
 		return longSide;
 	}
 	long m = (long)llround((double)limit * (double)longSide / (double)width);
-	return MAX(1, MIN(m, longSide));
+	return embedded ? MAX(1, m) : MAX(1, MIN(m, longSide));
+}
+
+// orientedSize sets *w × *h to img's size once the pending orientation
+// (1–8; 5–8 swap the sides) is applied.
+static void orientedSize(CGImageRef img, int pending, size_t *w, size_t *h) {
+	*w = CGImageGetWidth(img);
+	*h = CGImageGetHeight(img);
+	if (pending >= 5) {
+		size_t t = *w;
+		*w = *h;
+		*h = t;
+	}
 }
 
 // boundedSize sets *outW × *outH to the size of a w×h oriented image once
@@ -276,7 +300,7 @@ static CGImageRef createRendered(CGImageRef img, int o, size_t outW, size_t outH
 }
 
 ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, size_t len,
-	int limit, int fit_width, int orientation) {
+	int limit, int fit_width, int orientation, int embedded) {
 	return guarded(^ChoixImageIOResult {
 		CGImageSourceRef src = NULL;
 		CFDictionaryRef props = NULL;
@@ -301,23 +325,62 @@ ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, s
 				o = 1;
 			}
 
-			NSDictionary *opts = @{
-				(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
-				(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
-				(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(maxPixelSize(w, h, o, limit, fit_width)),
+			// A RAW's embedded preview is the camera's JPEG: using it avoids
+			// a RAW decode. Any other source is decoded in full, since its
+			// embedded thumbnail is a small EXIF one.
+			CFStringRef from = embedded ? kCGImageSourceCreateThumbnailFromImageIfAbsent
+			                            : kCGImageSourceCreateThumbnailFromImageAlways;
+			CGImageRef (^make)(long) = ^CGImageRef(long hint) {
+				NSDictionary *opts = @{
+					(__bridge NSString *)from : @YES,
+					(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @(!override),
+					(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(hint),
+				};
+				return CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
 			};
-			thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)opts);
+			long hint = maxPixelSize(w, h, o, limit, fit_width, embedded);
+			thumb = make(hint);
 			if (thumb == NULL) {
 				return resultFailed(@"ImageIO made no thumbnail");
 			}
 			// ImageIO applied the file's own orientation; an override is
 			// still to be applied.
 			int pending = override ? o : 1;
-			size_t tw = CGImageGetWidth(thumb), th = CGImageGetHeight(thumb);
-			if (pending >= 5) {
-				size_t t = tw;
-				tw = th;
-				th = t;
+			size_t tw, th;
+			orientedSize(thumb, pending, &tw, &th);
+			// The hint comes from the RAW's own size, so a preview narrower
+			// than the limit gets one more request in two cases:
+			//  - its shape differs from the RAW's (a camera's 16:9 or 1:1
+			//    crop mode, shown in portrait), so a hint from this
+			//    preview's shape is larger;
+			//  - it stops at the RAW's reported width or height: on a first request
+			//    ImageIO stops there for Canon sRAW and mRAW files, and the
+			//    same request on the same source then returns the wider
+			//    preview (observed on macOS 27; the CR2 sRAW and 80D samples
+			//    in testdata/rawsamples.txt pin it).
+			// The wider result is kept, and only when it has the first one's
+			// shape: a file whose orientation tags disagree must not change
+			// from portrait to landscape between tiers.
+			size_t rawW = (o >= 5) ? (size_t)h : (size_t)w, rawH = (o >= 5) ? (size_t)w : (size_t)h;
+			if (embedded && fit_width && tw > 0 && tw < (size_t)limit) {
+				long again = (long)llround((double)limit * (double)MAX(tw, th) / (double)tw);
+				again = MIN(MAX(again, hint), 16 * (long)limit);
+				// Either side at the RAW's: a cropped (16:9) mRAW preview
+				// stops at the RAW's width with another height.
+				BOOL atRawSize = w > 0 && h > 0 && (tw == rawW || th == rawH);
+				CGImageRef retry = (again > hint || atRawSize) ? make(again) : NULL;
+				if (retry != NULL) {
+					size_t rw, rh;
+					orientedSize(retry, pending, &rw, &rh);
+					if (rw > tw && (rw > rh) == (tw > th)) {
+						CGImageRelease(thumb);
+						thumb = retry;
+						tw = rw;
+						th = rh;
+					} else {
+						CGImageRelease(retry);
+					}
+				}
 			}
 			size_t outW, outH;
 			boundedSize(tw, th, limit, fit_width, &outW, &outH);

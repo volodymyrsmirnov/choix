@@ -303,14 +303,16 @@ Rules:
 - **RAW stills use the embedded JPEG, never a RAW decode, as in v1.** v1
   measured ~60 s per X-T5 RAF for a full ImageIO decode against ~0.5 s for
   the embedded JPEG, and the embedded JPEG carries the in-camera look that
-  the feature print and the quality score are computed from. For RAF the embedded JPEG is
-  read straight from the container (a fixed header gives its offset and
-  length; a few lines of Go, read-only), then downscaled through ImageIO.
-  For DNG the largest embedded preview is used. A full Apple RAW decode is
-  the last resort only, for a file with no usable embedded preview. This
-  also settles the reported width: it is the embedded JPEG's, as in v1.
-- Accepted formats are v1's: RAF, DNG, HEIC, JPEG, TIFF, PNG stills and
-  mov / mp4 / m4v video.
+  the feature print and the quality score are computed from. *Amended
+  2026-12-01* (`2026-12-01-camera-raw-formats-design.md`): ImageIO picks
+  the embedded preview itself (`kCGImageSourceCreateThumbnailFromImageIfAbsent`)
+  and decodes the RAW only when the file has none; the Go RAF and DNG
+  readers are gone. A RAW's metadata, and its reported size, come from the
+  RAW file through ImageIO (a RAF's reported size is still its embedded
+  JPEG's).
+- Accepted formats: RAF, DNG, HEIC, JPEG, TIFF, PNG stills and
+  mov / mp4 / m4v video, and from 2.4 also CR2, CR3, NEF, NRW, ARW, ORF, RW2
+  and PEF.
 - **Video** — AVFoundation: `AVAsset` metadata (creation date, make, model,
   ISO 6709 location, duration, dimensions) and `AVAssetImageGenerator` for
   the five evenly spaced keyframes.
@@ -384,7 +386,7 @@ Specified in `2026-11-12-builtin-grouping-and-quality-design.md`; in short:
   build entry (§15).
 - Bundle identifier: `tech.inkhorn.choix` (from 2.2.0; 2.0.0 and 2.1.0 shipped as `com.github.volodymyrsmirnov.choix`)
   **[call]**, to be confirmed in the signing conversation. Product name
-  `Choix`. Deployment target macOS 14 (the Vision feature print revision the
+  `Choix`. Deployment target macOS 14, raised to 15 in 2.4 (`2026-12-01-camera-raw-formats-design.md` §2a) (the Vision feature print revision the
   app pins, revision 2, needs it; the first choice was macOS 13).
 - `Taskfile.yml` replaces the Makefile: `dev`, `build`, `package` (the
   `.app`, arm64), `test`, `test:e2e`, `lint`, `fmt`, `bindings`, `icons`,
@@ -463,7 +465,7 @@ the dependent work starts.
    feature-print request is a native call like an ImageIO call, run
    detached and holding a native slot until it really returns.
 5. **macOS on Apple Silicon only.** No universal binary. Deployment target
-   macOS 14 (the Vision feature print revision the app pins needs it).
+   macOS 14, raised to 15 in 2.4 (`2026-12-01-camera-raw-formats-design.md` §2a) (the Vision feature print revision the app pins needs it).
 6. **The app makes no network request.** Nothing is downloaded at run time
    or fetched at build time for the app's own function.
 7. No duplicate files at the schema level — unchanged.

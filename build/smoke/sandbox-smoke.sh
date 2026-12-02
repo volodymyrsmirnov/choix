@@ -231,7 +231,9 @@ safe_remove() {
 # one per line; hidden files, hidden folders and picks folders are skipped.
 media_find() {
 	find "$1" -mindepth 1 \( -type d \( -name '.*' -o -iname picks \) -prune \) -o \
-		-type f ! -name '.*' \( -iname '*.raf' -o -iname '*.dng' -o -iname '*.heic' \
+		-type f ! -name '.*' \( -iname '*.raf' -o -iname '*.dng' -o -iname '*.cr2' \
+		-o -iname '*.cr3' -o -iname '*.nef' -o -iname '*.nrw' -o -iname '*.arw' \
+		-o -iname '*.orf' -o -iname '*.rw2' -o -iname '*.pef' -o -iname '*.heic' \
 		-o -iname '*.heif' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.tif' \
 		-o -iname '*.tiff' -o -iname '*.png' -o -iname '*.mov' -o -iname '*.mp4' \
 		-o -iname '*.m4v' \) -print 2>/dev/null

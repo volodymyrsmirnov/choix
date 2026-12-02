@@ -209,6 +209,11 @@ func (s *Scanner) enterDir(rel string, d fs.DirEntry, st *walkStats) error {
 // visitFile takes one non-directory entry: a media file is hashed and
 // upserted, or recorded as failed; anything else is skipped.
 func (s *Scanner) visitFile(path, rel string, d fs.DirEntry, run int64, st *walkStats) error {
+	// "._DSC0001.ARW" is the AppleDouble file macOS writes beside every
+	// file on a FAT or exFAT card: resource-fork data, never a picture.
+	if strings.HasPrefix(d.Name(), "._") {
+		return nil
+	}
 	fi, ok := DetectFromExt(d.Name())
 	if !ok {
 		return nil

@@ -36,9 +36,11 @@ ChoixImageIOResult choix_imageio_properties(const char *path, const void *data, 
 // choix_imageio_thumbnail returns a JPEG (quality 0.85) with orientation
 // applied. fit_width != 0 bounds the width by limit, otherwise the long side;
 // never upscaled. orientation 1–8 replaces the source's orientation tag, 0
-// keeps it.
+// keeps it. embedded != 0 makes it from the source's embedded preview when
+// there is one (kCGImageSourceCreateThumbnailFromImageIfAbsent), decoding
+// the image only when there is none; 0 always decodes the image.
 ChoixImageIOResult choix_imageio_thumbnail(const char *path, const void *data, size_t len,
-	int limit, int fit_width, int orientation);
+	int limit, int fit_width, int orientation, int embedded);
 
 // choix_imageio_raise_for_test raises an NSException named name inside the
 // same guard as the entry points above.

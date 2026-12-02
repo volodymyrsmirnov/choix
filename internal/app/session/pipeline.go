@@ -9,8 +9,10 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/volodymyrsmirnov/choix/internal/analyze"
+	"github.com/volodymyrsmirnov/choix/internal/buildinfo"
 	"github.com/volodymyrsmirnov/choix/internal/config"
 	"github.com/volodymyrsmirnov/choix/internal/group"
 	"github.com/volodymyrsmirnov/choix/internal/meta"
@@ -238,7 +240,48 @@ func (w *sessionWalker) Walk(ctx context.Context) error {
 		return fmt.Errorf("session: picks directories to skip: %w", err)
 	}
 	w.sc.SetSkipDirs(dirs)
-	return w.sc.Walk(ctx)
+	if err := w.sc.Walk(ctx); err != nil {
+		return err
+	}
+	return retryFailedRAWOnce(ctx, w.s.Store, rawRetryEnv())
+}
+
+// rawRetryKey is the kv key holding the environment failed RAWs were last
+// retried in.
+const rawRetryKey = "raw_retry_env"
+
+// retryFailedRAWOnce sends the folder's failed camera RAWs through the
+// stages again (store.FilesRepo.RetryFailedRAW) when env differs from the
+// one stamped at the last retry, then stamps env. A RAW ImageIO cannot read
+// on this macOS is thereby retried after a macOS or app upgrade, but not on
+// every folder open. It runs after a walk that completed.
+func retryFailedRAWOnce(ctx context.Context, st *store.Store, env string) error {
+	if last, err := st.KV().Get(rawRetryKey); err == nil && last == env {
+		return nil
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("session: read %s: %w", rawRetryKey, err)
+	}
+	n, err := st.Files().RetryFailedRAW(ctx)
+	if err != nil {
+		return fmt.Errorf("session: %w", err)
+	}
+	if n > 0 {
+		slog.Info("retrying failed camera RAWs in a new environment", "files", n, "env", env)
+	}
+	if err := st.KV().Set(rawRetryKey, env); err != nil {
+		return fmt.Errorf("session: write %s: %w", rawRetryKey, err)
+	}
+	return nil
+}
+
+// rawRetryEnv names the environment that decides whether a camera RAW can
+// be read: the macOS version (its ImageIO) and the app's version.
+func rawRetryEnv() string {
+	osVersion, err := syscall.Sysctl("kern.osproductversion")
+	if err != nil || osVersion == "" {
+		osVersion = "unknown"
+	}
+	return osVersion + "/" + buildinfo.Version
 }
 
 var _ pipeline.ProgressGrouper = (*sessionClusterer)(nil)

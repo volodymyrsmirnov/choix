@@ -22,7 +22,6 @@ import (
 
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/avmedia"
 	"github.com/volodymyrsmirnov/choix/internal/platform/darwin/imageio"
-	"github.com/volodymyrsmirnov/choix/internal/rawpreview"
 	"github.com/volodymyrsmirnov/choix/internal/scanner"
 )
 
@@ -32,6 +31,15 @@ var (
 	parityVerbose = flag.Bool("parity.verbose", false,
 		"TestParity_Corpus: developer opt-in. WARNING: prints file paths and metadata values (serials, dates, GPS) of the corpus; never paste its output into a public place (issue, PR, commit, document, log)")
 )
+
+// v1Exts are the extensions v1 indexed through exiftool: parity with v1's
+// records matters only for them. The RAW formats added in 2.4 (CR2, CR3,
+// NEF, …) were never stored by v1; their native records only have to agree
+// with the same camera's JPEGs, which go through the same reader.
+var v1Exts = map[string]bool{
+	".raf": true, ".dng": true, ".heic": true, ".heif": true, ".jpg": true, ".jpeg": true,
+	".tif": true, ".tiff": true, ".png": true, ".mov": true, ".mp4": true, ".m4v": true,
+}
 
 // paritySample is the number of files checked per extension.
 const paritySample = 40
@@ -196,7 +204,7 @@ func parityCollect(root string) (map[string][]parityFile, error) {
 		if !d.Type().IsRegular() || strings.HasPrefix(name, ".") {
 			return nil
 		}
-		if _, ok := scanner.DetectFromExt(name); ok {
+		if _, ok := scanner.DetectFromExt(name); ok && v1Exts[strings.ToLower(filepath.Ext(name))] {
 			ext := strings.ToLower(filepath.Ext(name))
 			all[ext] = append(all[ext], path)
 		}
@@ -310,11 +318,10 @@ func parityCompare(ctx context.Context, reader *NativeReader, f parityFile, v1 [
 		return []parityDiff{{"native record", "parse: " + err.Error()}}
 	}
 
-	// C34: a DNG's width and height are those of the preview that decodes.
-	if rawpreview.Kind(f.abs) == "dng" {
-		if p, err := rawpreview.Embedded(f.abs, rawpreview.Usable(ctx, reader.Stills)); err == nil {
-			want.Width, want.Height = p.Width, p.Height
-		}
+	// A RAW's size is the RAW's image size, read from the file; v1 stored
+	// the embedded JPEG's (spec 2026-12-01 §4), so it is not compared.
+	if scanner.IsRaw(f.abs) {
+		want.Width, want.Height = got.Width, got.Height
 	}
 
 	var diffs []parityDiff
